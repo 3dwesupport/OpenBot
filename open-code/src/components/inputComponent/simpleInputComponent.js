@@ -27,6 +27,7 @@ export default function SimpleInputComponent(props) {
         modelExtension,
         modelData,
         modelClassDropdown, setModelClassDropdown,
+        disabled, selectedValue,
         // Model input size is read from the model file and only shown here.
         widthValue, heightValue,
         OpenNewProjectHandle = () => {
@@ -37,6 +38,7 @@ export default function SimpleInputComponent(props) {
     const date = new Date()
     let currentDate = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
     const [inputDOBValue, setInputDOBValue] = useState(value ? value : currentDate);
+    const disabledTextColor = theme.theme === "dark" ? "#BDBDBD" : "#757575";
 
     //name change event handling
     function handleChange(e) {
@@ -102,7 +104,8 @@ export default function SimpleInputComponent(props) {
                                     labelId="model-type"
                                     id="model-type"
                                     className={extraInputStyle}
-                                    value={modelClassDropdown}
+                                    value={selectedValue ?? modelClassDropdown}
+                                    disabled={disabled}
                                     onChange={onModelClassChange}
                                     sx={{
                                         backgroundColor: theme.theme === "dark" ? "#414141" : colors.whiteBackground,
@@ -113,6 +116,7 @@ export default function SimpleInputComponent(props) {
                                         height: "100%",
                                         color: theme.theme === "dark" ? colors.whiteFont : colors.blackFont,
                                         '& .MuiOutlinedInput-notchedOutline': {border: 'none'},
+                                        '& .MuiSelect-select.Mui-disabled': {WebkitTextFillColor: disabledTextColor},
                                     }}
                                     MenuProps={{
                                         PaperProps: {
@@ -145,7 +149,7 @@ export default function SimpleInputComponent(props) {
                                                placeholder={placeHolder}
                                                className={styles.inputSection + " " + extraInputStyle}
                                                value={widthValue ?? ""} disabled
-                                               style={{height: "100%", paddingLeft: "20%"}}
+                                               style={{height: "100%", paddingLeft: "20%", WebkitTextFillColor: disabledTextColor}}
                                         />
                                     </div>
                                     <div style={{
@@ -159,7 +163,7 @@ export default function SimpleInputComponent(props) {
                                                placeholder={placeHolder}
                                                className={styles.inputSection + " " + extraInputStyle}
                                                value={heightValue ?? ""} disabled
-                                               style={{height: "100%", paddingLeft: "20%"}}
+                                               style={{height: "100%", paddingLeft: "20%", WebkitTextFillColor: disabledTextColor}}
                                         />
                                     </div>
                                 </div>
