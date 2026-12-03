@@ -306,3 +306,152 @@ class ArrivalCheckTests: XCTestCase {
         XCTAssertNil(PointGoalMath.pickFloorY(planes: [], cameraY: 0, lockedFloorY: nil))
     }
 }
+
+class DrawingMathTests: XCTestCase {
+    // ARKit floor coordinates are (x, z); a robot facing -z looks "up" the drawing.
+    let facingMinusZ = SIMD2<Float>(0, -1)
+
+    func testEveryShapeIsOneLineInsideTheUnitBox() {
+        for shape in DrawingShape.allCases {
+            let path = DrawingMath.prepare(shape.points)
+            XCTAssertNotNil(path, "\(shape)")
+            XCTAssertGreaterThanOrEqual(path!.count, 3, "\(shape)")
+            for p in path! {
+                XCTAssertTrue((-1e-6...1 + 1e-6).contains(p.x) && (-1e-6...1 + 1e-6).contains(p.y), "\(shape) \(p)")
+            }
+        }
+    }
+
+    func testSquareKeepsItsFiveCorners() {
+        XCTAssertEqual(DrawingMath.prepare(DrawingShape.square.points)?.count, 5)
+    }
+
+    func testWobblyStraightStrokeBecomesOneLine() {
+        let stroke = (0...50).map { CGPoint(x: CGFloat($0) * 4, y: CGFloat($0 % 2)) }
+        XCTAssertEqual(DrawingMath.prepare(stroke)?.count, 2)
+    }
+
+    func testDotIsTooSmallToDraw() {
+        XCTAssertNil(DrawingMath.prepare([CGPoint(x: 5, y: 5), CGPoint(x: 5, y: 5)]))
+    }
+
+    func testDrawingStartsAtPenAndUpIsForward() {
+        // Square: starts bottom-left, first line goes up.
+        let path = DrawingMath.prepare(DrawingShape.square.points)!
+        let points = DrawingMath.floorWaypoints(unit: path, size: 0.5, pen: SIMD2<Float>(1, 2), forward: facingMinusZ)
+        XCTAssertEqual(points[0].x, 1, accuracy: 1e-5)
+        XCTAssertEqual(points[0].y, 2, accuracy: 1e-5)
+        // Up the screen = 0.5 m ahead (-z).
+        XCTAssertEqual(points[1].x, 1, accuracy: 1e-5)
+        XCTAssertEqual(points[1].y, 1.5, accuracy: 1e-5)
+        // Then right on the screen = +x when facing -z.
+        XCTAssertEqual(points[2].x, 1.5, accuracy: 1e-5)
+        XCTAssertEqual(points[2].y, 1.5, accuracy: 1e-5)
+    }
+
+    func testFloorPointMapsBackIntoTheDrawing() {
+        let path = DrawingMath.prepare(DrawingShape.house.points)!
+        let points = DrawingMath.floorWaypoints(unit: path, size: 0.4, pen: SIMD2<Float>(0.3, -0.2), forward: SIMD2<Float>(0.6, 0.8))
+        for (floor, unit) in zip(points, path) {
+            let back = DrawingMath.unitPoint(floor: floor, unitStart: path[0], size: 0.4, start: points[0], forward: SIMD2<Float>(0.6, 0.8))
+            XCTAssertEqual(back.x, unit.x, accuracy: 1e-5)
+            XCTAssertEqual(back.y, unit.y, accuracy: 1e-5)
+        }
+    }
+
+    func testPenIsBehindTheCamera() {
+        let pen = DrawingMath.penPosition(camera: simd_float3(0, 0.12, 0), forward: facingMinusZ, penOffset: 0.1)
+        XCTAssertEqual(pen.x, 0, accuracy: 1e-6)
+        XCTAssertEqual(pen.y, 0.1, accuracy: 1e-6)
+    }
+
+    func testHeadingErrorIsPositiveToTheLeft() {
+        // Facing -z, the left side is -x.
+        XCTAssertEqual(DrawingMath.headingError(forward: facingMinusZ, direction: SIMD2<Float>(-1, 0)), .pi / 2, accuracy: 1e-5)
+        XCTAssertEqual(DrawingMath.headingError(forward: facingMinusZ, direction: SIMD2<Float>(1, 0)), -.pi / 2, accuracy: 1e-5)
+        XCTAssertEqual(DrawingMath.headingError(forward: facingMinusZ, direction: facingMinusZ), 0, accuracy: 1e-6)
+    }
+
+    func testControllerDrivesStraightWhenFacingTheCorner() {
+        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, -0.4)])
+        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ) else {
+            return XCTFail("expected motors")
+        }
+        XCTAssertGreaterThan(left, 0)
+        XCTAssertEqual(left, right, accuracy: 1e-5)
+        XCTAssertEqual(controller.phase, .driving)
+    }
+
+    func testControllerTurnsLeftOnTheSpotForACornerOnTheLeft() {
+        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(-0.4, 0)])
+        XCTAssertEqual(controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ), .motors(left: -1, right: 1))
+        XCTAssertEqual(controller.phase, .turning)
+    }
+
+    func testControllerTurnsRightForACornerOnTheRight() {
+        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0.4, 0)])
+        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ) else {
+            return XCTFail("expected motors")
+        }
+        XCTAssertGreaterThan(left, 0)
+        XCTAssertLessThan(right, 0)
+    }
+
+    func testControllerSteersBackTowardTheLine() {
+        // Heading a little right of the corner: the right wheels speed up to steer left.
+        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, -0.4)])
+        let slightlyRight = simd_normalize(SIMD2<Float>(0.05, -1))
+        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, 0), forward: slightlyRight) else {
+            return XCTFail("expected motors")
+        }
+        XCTAssertGreaterThan(right, left)
+    }
+
+    func testControllerMovesOnAfterPassingACornerAndFinishes() {
+        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, -0.4), SIMD2<Float>(0.4, -0.4)])
+        _ = controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ)
+        XCTAssertEqual(controller.currentLine, 1)
+        // Slightly past the first corner: next line, turning right.
+        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, -0.41), forward: facingMinusZ) else {
+            return XCTFail("expected motors")
+        }
+        XCTAssertEqual(controller.currentLine, 2)
+        XCTAssertGreaterThan(left, 0)
+        XCTAssertLessThan(right, 0)
+        // At the last corner: done.
+        XCTAssertEqual(controller.step(pen: SIMD2<Float>(0.4, -0.4), forward: SIMD2<Float>(1, 0)), .finished)
+        XCTAssertTrue(controller.isFinished)
+    }
+
+    func testSimulatedRobotDrawsTheStarWithinTwoCentimeters() {
+        // A simple differential-drive simulation with the pen at the center of rotation.
+        let path = DrawingMath.prepare(DrawingShape.star.points)!
+        let corners = DrawingMath.floorWaypoints(unit: path, size: 0.4, pen: SIMD2<Float>(0, 0), forward: facingMinusZ)
+        var controller = DrawingController(waypoints: corners)
+        var pen = SIMD2<Float>(0, 0)
+        var heading = atan2(facingMinusZ.y, facingMinusZ.x)
+        let maxSpeed: Float = 0.25, wheelBase: Float = 0.15, dt: Float = 1.0 / 30
+        var reached = [pen]
+        var lastLine = controller.currentLine
+        for _ in 0..<30 * 120 {
+            let forward = SIMD2<Float>(cos(heading), sin(heading))
+            guard case let .motors(left, right) = controller.step(pen: pen, forward: forward) else {
+                break
+            }
+            if controller.currentLine != lastLine {
+                lastLine = controller.currentLine
+                reached.append(pen)
+            }
+            let l = max(-1, min(1, left)) * maxSpeed, r = max(-1, min(1, right)) * maxSpeed
+            pen += forward * ((l + r) / 2) * dt
+            // Positive yaw rate turns left; with ARKit (x, z) seen from above that is decreasing atan2 angle.
+            heading -= (r - l) / wheelBase * dt
+        }
+        XCTAssertTrue(controller.isFinished)
+        reached.append(pen)
+        XCTAssertEqual(reached.count, corners.count)
+        for (actual, planned) in zip(reached, corners) {
+            XCTAssertLessThan(simd_distance(actual, planned), 0.02)
+        }
+    }
+}

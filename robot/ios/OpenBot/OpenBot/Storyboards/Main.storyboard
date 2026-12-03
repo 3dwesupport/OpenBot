@@ -163,6 +163,21 @@
             </objects>
             <point key="canvasLocation" x="2957.971014492754" y="1655.3571428571429"/>
         </scene>
+        <!--Drawing Robot Fragment-->
+        <scene sceneID="dRw-Rb-sc1">
+            <objects>
+                <viewController storyboardIdentifier="ScreenDrawingRobot" useStoryboardIdentifierAsRestorationIdentifier="YES" id="dRw-Rb-vc1" customClass="DrawingRobotFragment" customModule="OpenBot" customModuleProvider="target" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="dRw-Rb-vw1">
+                        <rect key="frame" x="0.0" y="0.0" width="414" height="896"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <viewLayoutGuide key="safeArea" id="dRw-Rb-sa1"/>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="dRw-Rb-fr1" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="3557.971014492754" y="1655.3571428571429"/>
+        </scene>
         <!--Open Code Fragment-->
         <scene sceneID="YNL-gZ-yMw">
             <objects>

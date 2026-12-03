@@ -65,6 +65,9 @@
 		66AC720429B885410022108A /* DataCollectionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC71E529B885410022108A /* DataCollectionController.swift */; };
 		66AC720529B885410022108A /* ExpandSetting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC71E629B885410022108A /* ExpandSetting.swift */; };
 		66AC720629B885410022108A /* PointGoalFragment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC71E829B885410022108A /* PointGoalFragment.swift */; };
+		D1A0B0C0D0E0F00000000011 /* DrawingRobotFragment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A0B0C0D0E0F00000000001 /* DrawingRobotFragment.swift */; };
+		D1A0B0C0D0E0F00000000012 /* DrawingCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A0B0C0D0E0F00000000002 /* DrawingCanvasView.swift */; };
+		D1A0B0C0D0E0F00000000013 /* DrawingMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A0B0C0D0E0F00000000003 /* DrawingMath.swift */; };
 		66AC720729B885410022108A /* CameraController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC71E929B885410022108A /* CameraController.swift */; };
 		66AC720829B885410022108A /* HomePageViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC71EB29B885410022108A /* HomePageViewController.swift */; };
 		66AC720929B885410022108A /* ModesCollectionViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC71EC29B885410022108A /* ModesCollectionViewCell.swift */; };
@@ -230,6 +233,9 @@
 		66AC71E529B885410022108A /* DataCollectionController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DataCollectionController.swift; sourceTree = "<group>"; };
 		66AC71E629B885410022108A /* ExpandSetting.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ExpandSetting.swift; sourceTree = "<group>"; };
 		66AC71E829B885410022108A /* PointGoalFragment.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PointGoalFragment.swift; sourceTree = "<group>"; };
+		D1A0B0C0D0E0F00000000001 /* DrawingRobotFragment.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DrawingRobotFragment.swift; sourceTree = "<group>"; };
+		D1A0B0C0D0E0F00000000002 /* DrawingCanvasView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DrawingCanvasView.swift; sourceTree = "<group>"; };
+		D1A0B0C0D0E0F00000000003 /* DrawingMath.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DrawingMath.swift; sourceTree = "<group>"; };
 		66AC71E929B885410022108A /* CameraController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CameraController.swift; sourceTree = "<group>"; };
 		66AC71EB29B885410022108A /* HomePageViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HomePageViewController.swift; sourceTree = "<group>"; };
 		66AC71EC29B885410022108A /* ModesCollectionViewCell.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ModesCollectionViewCell.swift; sourceTree = "<group>"; };
@@ -568,6 +574,7 @@
 				66AC71E229B885410022108A /* Settings */,
 				66AC71E429B885410022108A /* DataCollection */,
 				66AC71E729B885410022108A /* PointGoalNavigation */,
+				D1A0B0C0D0E0F00000000020 /* DrawingRobot */,
 				66AC71E929B885410022108A /* CameraController.swift */,
 				66AC71EA29B885410022108A /* HomePage */,
 				66AC71ED29B885410022108A /* Modes */,
@@ -614,6 +621,16 @@
 				66AC71E829B885410022108A /* PointGoalFragment.swift */,
 			);
 			path = PointGoalNavigation;
+			sourceTree = "<group>";
+		};
+		D1A0B0C0D0E0F00000000020 /* DrawingRobot */ = {
+			isa = PBXGroup;
+			children = (
+				D1A0B0C0D0E0F00000000001 /* DrawingRobotFragment.swift */,
+				D1A0B0C0D0E0F00000000002 /* DrawingCanvasView.swift */,
+				D1A0B0C0D0E0F00000000003 /* DrawingMath.swift */,
+			);
+			path = DrawingRobot;
 			sourceTree = "<group>";
 		};
 		66AC71EA29B885410022108A /* HomePage */ = {
@@ -1353,6 +1370,9 @@
 				66B3C59C2A1D673D0079BC16 /* UIButton.swift in Sources */,
 				727D3E780CA6260A927019BD /* Client.swift in Sources */,
 				66AC720629B885410022108A /* PointGoalFragment.swift in Sources */,
+				D1A0B0C0D0E0F00000000011 /* DrawingRobotFragment.swift in Sources */,
+				D1A0B0C0D0E0F00000000012 /* DrawingCanvasView.swift in Sources */,
+				D1A0B0C0D0E0F00000000013 /* DrawingMath.swift in Sources */,
 				727D3E6881E8758C94FF74F4 /* GifLoader.swift in Sources */,
 				66AC721929B885C70022108A /* Navigation.swift in Sources */,
 				06C87ABB2B3568E700454299 /* FragmentType.swift in Sources */,

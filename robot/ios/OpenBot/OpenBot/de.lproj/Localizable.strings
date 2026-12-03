@@ -200,6 +200,22 @@
 "pointGoalTrackingLost" = "Tracking verloren. Der Roboter wurde angehalten.";
 "pointGoalModelFailure" = "Die Navigationssteuerung konnte nicht initialisiert werden.";
 
+/* Drawing Robot */
+"drawingRobot" = "Zeichenroboter";
+"drawingRobotHint" = "Wähle eine Form oder zeichne eine Linie in das Feld. Der Roboter startet an seiner Position und schaut zum oberen Rand der Zeichnung. Drücke Start.";
+"drawingRobotDrawHint" = "Zeichne eine durchgehende Linie in das Feld.";
+"drawingRobotTooShort" = "Die Linie ist zu kurz. Zeichne eine größere Form.";
+"drawingRobotLines" = "%d Linien bereit. Drücke Start zum Zeichnen.";
+"drawingRobotProgress" = "Zeichne Linie %d von %d";
+"drawingRobotDone" = "Zeichnung fertig.";
+"drawingRobotStopped" = "Zeichnen gestoppt.";
+"drawingRobotWaitTracking" = "Das Tracking ist noch nicht bereit. Bewege den Roboter etwas und versuche es erneut.";
+"drawingRobotNotConnected" = "Verbinde zuerst den Roboter über Bluetooth.";
+"drawingRobotNoAR" = "Dieses Gerät unterstützt kein ARKit-Welttracking.";
+"drawingRobotSize" = "Größe %d cm";
+"drawingRobotPenOffset" = "Stift hinter Kamera %d cm";
+"drawingRobotPower" = "Motorleistung %d%%";
+
 /* Model Management filter dropdown */
 "modelFilterAll" = "Alle";
 "modelFilterAllCaps" = "ALLE";

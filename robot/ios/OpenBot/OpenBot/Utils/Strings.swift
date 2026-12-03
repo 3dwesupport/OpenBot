@@ -104,6 +104,7 @@ struct Strings {
     static let ScreenBottomSheet: String = "ScreenBottomSheet"
     static let ScreenRobotInfo: String = "ScreenRobotInfo"
     static let ScreenNavigation: String = "ScreenNavigation"
+    static let ScreenDrawingRobot: String = "ScreenDrawingRobot"
 
     // UIVIew Identifiers
     static let secondView: String = "secondView"
@@ -277,6 +278,25 @@ struct Strings {
     static var pointGoalWatchdog: String { L10n.string("pointGoalWatchdog") }
     static var pointGoalTrackingLost: String { L10n.string("pointGoalTrackingLost") }
     static var pointGoalModelFailure: String { L10n.string("pointGoalModelFailure") }
+
+    // Drawing Robot
+    static var drawingRobot: String { L10n.string("drawingRobot") }
+    static var drawingRobotHint: String { L10n.string("drawingRobotHint") }
+    static var drawingRobotDrawHint: String { L10n.string("drawingRobotDrawHint") }
+    static var drawingRobotTooShort: String { L10n.string("drawingRobotTooShort") }
+    /// Format string with one %d placeholder for the number of lines.
+    static var drawingRobotLines: String { L10n.string("drawingRobotLines") }
+    /// Format string with two %d placeholders: the current line and the number of lines.
+    static var drawingRobotProgress: String { L10n.string("drawingRobotProgress") }
+    static var drawingRobotDone: String { L10n.string("drawingRobotDone") }
+    static var drawingRobotStopped: String { L10n.string("drawingRobotStopped") }
+    static var drawingRobotWaitTracking: String { L10n.string("drawingRobotWaitTracking") }
+    static var drawingRobotNotConnected: String { L10n.string("drawingRobotNotConnected") }
+    static var drawingRobotNoAR: String { L10n.string("drawingRobotNoAR") }
+    /// Format strings with one %d placeholder (centimeters or percent).
+    static var drawingRobotSize: String { L10n.string("drawingRobotSize") }
+    static var drawingRobotPenOffset: String { L10n.string("drawingRobotPenOffset") }
+    static var drawingRobotPower: String { L10n.string("drawingRobotPower") }
 
     // Model Management filter dropdown
     static var modelFilterAll: String { L10n.string("modelFilterAll") }

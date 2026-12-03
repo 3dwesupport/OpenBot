@@ -200,6 +200,22 @@
 "pointGoalTrackingLost" = "Suivi perdu. Le robot a été arrêté.";
 "pointGoalModelFailure" = "Impossible d'initialiser la politique de navigation.";
 
+/* Drawing Robot */
+"drawingRobot" = "Robot dessinateur";
+"drawingRobotHint" = "Choisis une forme ou trace une ligne dans le cadre. Le robot part de sa position, tourné vers le haut du dessin. Appuie sur Démarrer.";
+"drawingRobotDrawHint" = "Trace une seule ligne continue dans le cadre.";
+"drawingRobotTooShort" = "Ce trait est trop court. Dessine une forme plus grande.";
+"drawingRobotLines" = "%d lignes prêtes. Appuie sur Démarrer pour dessiner.";
+"drawingRobotProgress" = "Dessin de la ligne %d sur %d";
+"drawingRobotDone" = "Dessin terminé.";
+"drawingRobotStopped" = "Dessin arrêté.";
+"drawingRobotWaitTracking" = "Le suivi n'est pas encore prêt. Déplace un peu le robot et réessaie.";
+"drawingRobotNotConnected" = "Connecte d'abord le robot en Bluetooth.";
+"drawingRobotNoAR" = "Cet appareil ne prend pas en charge le suivi du monde ARKit.";
+"drawingRobotSize" = "Taille %d cm";
+"drawingRobotPenOffset" = "Stylo derrière la caméra %d cm";
+"drawingRobotPower" = "Puissance moteur %d %%";
+
 /* Model Management filter dropdown */
 "modelFilterAll" = "Tous";
 "modelFilterAllCaps" = "TOUS";

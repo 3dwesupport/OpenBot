@@ -200,6 +200,22 @@
 "pointGoalTrackingLost" = "추적이 끊겨 로봇을 정지했습니다.";
 "pointGoalModelFailure" = "내비게이션 정책을 초기화할 수 없습니다.";
 
+/* Drawing Robot */
+"drawingRobot" = "그리기 로봇";
+"drawingRobotHint" = "모양을 고르거나 상자 안에 선을 하나 그리세요. 로봇은 지금 위치에서 그림의 위쪽을 향한 채 시작합니다. 시작을 누르세요.";
+"drawingRobotDrawHint" = "상자 안에 이어진 선 하나를 그리세요.";
+"drawingRobotTooShort" = "선이 너무 짧습니다. 더 큰 모양을 그리세요.";
+"drawingRobotLines" = "선 %d개 준비됨. 시작을 눌러 그리세요.";
+"drawingRobotProgress" = "선 %d/%d 그리는 중";
+"drawingRobotDone" = "그리기 완료.";
+"drawingRobotStopped" = "그리기를 멈췄습니다.";
+"drawingRobotWaitTracking" = "추적이 아직 준비되지 않았습니다. 로봇을 조금 움직인 뒤 다시 시도하세요.";
+"drawingRobotNotConnected" = "먼저 블루투스로 로봇을 연결하세요.";
+"drawingRobotNoAR" = "이 기기는 ARKit 월드 트래킹을 지원하지 않습니다.";
+"drawingRobotSize" = "크기 %d cm";
+"drawingRobotPenOffset" = "카메라 뒤 펜 거리 %d cm";
+"drawingRobotPower" = "모터 출력 %d%%";
+
 /* Model Management filter dropdown */
 "modelFilterAll" = "전체";
 "modelFilterAllCaps" = "전체";
