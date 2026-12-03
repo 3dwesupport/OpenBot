@@ -295,7 +295,6 @@ struct Strings {
     static var drawingRobotNoAR: String { L10n.string("drawingRobotNoAR") }
     /// Format strings with one %d placeholder (centimeters or percent).
     static var drawingRobotSize: String { L10n.string("drawingRobotSize") }
-    static var drawingRobotPenOffset: String { L10n.string("drawingRobotPenOffset") }
     static var drawingRobotPower: String { L10n.string("drawingRobotPower") }
 
     // Model Management filter dropdown

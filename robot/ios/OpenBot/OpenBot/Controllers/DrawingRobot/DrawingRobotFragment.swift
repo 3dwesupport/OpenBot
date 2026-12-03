@@ -17,7 +17,6 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
     private let canvas = DrawingCanvasView()
     private let shapePicker = UISegmentedControl()
     private let sizeLabel = UILabel(), sizeSlider = UISlider()
-    private let penLabel = UILabel(), penSlider = UISlider()
     private let powerLabel = UILabel(), powerSlider = UISlider()
     private let panel = UIView()
     private let panelStack = UIStackView()
@@ -32,7 +31,6 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
 
     // Settings, remembered between runs.
     private static let sizeKey = "drawingRobot.sizeCm"
-    private static let penKey = "drawingRobot.penOffsetCm"
     private static let powerKey = "drawingRobot.powerPercent"
 
     // Latest camera pose from ARKit (main thread).
@@ -45,7 +43,7 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
     // Drawing run (main thread).
     private var isRunning = false
     private var controller: DrawingController?
-    private var runStart: (pen: SIMD2<Float>, forward: SIMD2<Float>)?
+    private var runStart: (point: SIMD2<Float>, forward: SIMD2<Float>)?
     private var lastPoseTime: TimeInterval = 0
     private var trackingLimitedSince: TimeInterval?
     private var safetyTimer: Timer?
@@ -133,18 +131,16 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
 
         let defaults = UserDefaults.standard
         configure(slider: sizeSlider, min: 20, max: 100, value: defaults.object(forKey: DrawingRobotFragment.sizeKey) as? Float ?? 40)
-        configure(slider: penSlider, min: 0, max: 30, value: defaults.object(forKey: DrawingRobotFragment.penKey) as? Float ?? 10)
         configure(slider: powerSlider, min: 30, max: 100, value: defaults.object(forKey: DrawingRobotFragment.powerKey) as? Float ?? 50)
-        let settingsColumn = UIStackView(arrangedSubviews: [sizeLabel, sizeSlider, penLabel, penSlider, powerLabel, powerSlider])
+        let settingsColumn = UIStackView(arrangedSubviews: [sizeLabel, sizeSlider, powerLabel, powerSlider])
         settingsColumn.axis = .vertical
         settingsColumn.spacing = 2
-        for label in [sizeLabel, penLabel, powerLabel] {
+        for label in [sizeLabel, powerLabel] {
             label.textColor = .white
             label.font = UIFont.systemFont(ofSize: 13)
             label.adjustsFontSizeToFitWidth = true
         }
         settingsColumn.setCustomSpacing(10, after: sizeSlider)
-        settingsColumn.setCustomSpacing(10, after: penSlider)
         updateSettingLabels()
 
         panelStack.addArrangedSubview(drawColumn)
@@ -178,7 +174,6 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
 
     private func updateSettingLabels() {
         sizeLabel.text = String(format: Strings.drawingRobotSize, Int(sizeSlider.value.rounded()))
-        penLabel.text = String(format: Strings.drawingRobotPenOffset, Int(penSlider.value.rounded()))
         powerLabel.text = String(format: Strings.drawingRobotPower, Int(powerSlider.value.rounded()))
     }
 
@@ -290,14 +285,12 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
     @objc private func settingChanged() {
         let defaults = UserDefaults.standard
         defaults.set(sizeSlider.value.rounded(), forKey: DrawingRobotFragment.sizeKey)
-        defaults.set(penSlider.value.rounded(), forKey: DrawingRobotFragment.penKey)
         defaults.set(powerSlider.value.rounded(), forKey: DrawingRobotFragment.powerKey)
         updateSettingLabels()
         lastPreview = 0
     }
 
     private var drawingSize: Float { sizeSlider.value.rounded() / 100 }
-    private var penOffset: Float { penSlider.value.rounded() / 100 }
     private var power: Float { powerSlider.value.rounded() / 100 }
 
     // MARK: - Driving
@@ -319,10 +312,11 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
             return
         }
         let forward = DrawingMath.floorForward(pose.orientation)
-        let pen = DrawingMath.penPosition(camera: pose.position, forward: forward, penOffset: penOffset)
-        let waypoints = DrawingMath.floorWaypoints(unit: canvas.path, size: drawingSize, pen: pen, forward: forward)
+        // The drawing starts right under the phone, where it is now.
+        let start = DrawingMath.floorPoint(camera: pose.position)
+        let waypoints = DrawingMath.floorWaypoints(unit: canvas.path, size: drawingSize, start: start, forward: forward)
         controller = DrawingController(waypoints: waypoints)
-        runStart = (pen, forward)
+        runStart = (start, forward)
         showPreview(waypoints)
 
         isRunning = true
@@ -354,7 +348,7 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
 
     private func setEditing(enabled: Bool) {
         canvas.isLocked = !enabled
-        for control in [shapePicker, sizeSlider, penSlider, powerSlider] as [UIControl] {
+        for control in [shapePicker, sizeSlider, powerSlider] as [UIControl] {
             control.isEnabled = enabled
         }
         startButton.isHidden = !enabled
@@ -416,14 +410,14 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
         trackingLimitedSince = nil
 
         let forward = DrawingMath.floorForward(orientation)
-        let pen = DrawingMath.penPosition(camera: position, forward: forward, penOffset: penOffset)
-        let unit = DrawingMath.unitPoint(floor: pen, unitStart: canvas.path[0], size: drawingSize, start: start.pen, forward: start.forward)
+        let point = DrawingMath.floorPoint(camera: position)
+        let unit = DrawingMath.unitPoint(floor: point, unitStart: canvas.path[0], size: drawingSize, start: start.point, forward: start.forward)
         // Only add points that moved, so the trail stays short.
         if canvas.trail.last.map({ hypot(unit.x - $0.x, unit.y - $0.y) >= 0.005 }) ?? true {
             canvas.trail.append(unit)
         }
 
-        let command = controller.step(pen: pen, forward: forward)
+        let command = controller.step(point: point, forward: forward)
         self.controller = controller
         if controller.currentLine != lastLine {
             lastLine = controller.currentLine
@@ -470,8 +464,8 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
         }
         lastPreview = now
         let forward = DrawingMath.floorForward(pose.orientation)
-        let pen = DrawingMath.penPosition(camera: pose.position, forward: forward, penOffset: penOffset)
-        showPreview(DrawingMath.floorWaypoints(unit: canvas.path, size: drawingSize, pen: pen, forward: forward))
+        let start = DrawingMath.floorPoint(camera: pose.position)
+        showPreview(DrawingMath.floorWaypoints(unit: canvas.path, size: drawingSize, start: start, forward: forward))
     }
 
     /// Draws the planned lines on the floor in the camera view.

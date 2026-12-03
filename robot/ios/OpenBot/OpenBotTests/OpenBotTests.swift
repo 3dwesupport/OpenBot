@@ -335,10 +335,11 @@ class DrawingMathTests: XCTestCase {
         XCTAssertNil(DrawingMath.prepare([CGPoint(x: 5, y: 5), CGPoint(x: 5, y: 5)]))
     }
 
-    func testDrawingStartsAtPenAndUpIsForward() {
+    func testDrawingStartsUnderThePhoneAndUpIsForward() {
         // Square: starts bottom-left, first line goes up.
         let path = DrawingMath.prepare(DrawingShape.square.points)!
-        let points = DrawingMath.floorWaypoints(unit: path, size: 0.5, pen: SIMD2<Float>(1, 2), forward: facingMinusZ)
+        let start = DrawingMath.floorPoint(camera: simd_float3(1, 0.15, 2))
+        let points = DrawingMath.floorWaypoints(unit: path, size: 0.5, start: start, forward: facingMinusZ)
         XCTAssertEqual(points[0].x, 1, accuracy: 1e-5)
         XCTAssertEqual(points[0].y, 2, accuracy: 1e-5)
         // Up the screen = 0.5 m ahead (-z).
@@ -351,18 +352,12 @@ class DrawingMathTests: XCTestCase {
 
     func testFloorPointMapsBackIntoTheDrawing() {
         let path = DrawingMath.prepare(DrawingShape.house.points)!
-        let points = DrawingMath.floorWaypoints(unit: path, size: 0.4, pen: SIMD2<Float>(0.3, -0.2), forward: SIMD2<Float>(0.6, 0.8))
+        let points = DrawingMath.floorWaypoints(unit: path, size: 0.4, start: SIMD2<Float>(0.3, -0.2), forward: SIMD2<Float>(0.6, 0.8))
         for (floor, unit) in zip(points, path) {
             let back = DrawingMath.unitPoint(floor: floor, unitStart: path[0], size: 0.4, start: points[0], forward: SIMD2<Float>(0.6, 0.8))
             XCTAssertEqual(back.x, unit.x, accuracy: 1e-5)
             XCTAssertEqual(back.y, unit.y, accuracy: 1e-5)
         }
-    }
-
-    func testPenIsBehindTheCamera() {
-        let pen = DrawingMath.penPosition(camera: simd_float3(0, 0.12, 0), forward: facingMinusZ, penOffset: 0.1)
-        XCTAssertEqual(pen.x, 0, accuracy: 1e-6)
-        XCTAssertEqual(pen.y, 0.1, accuracy: 1e-6)
     }
 
     func testHeadingErrorIsPositiveToTheLeft() {
@@ -372,86 +367,136 @@ class DrawingMathTests: XCTestCase {
         XCTAssertEqual(DrawingMath.headingError(forward: facingMinusZ, direction: facingMinusZ), 0, accuracy: 1e-6)
     }
 
-    func testControllerDrivesStraightWhenFacingTheCorner() {
-        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, -0.4)])
-        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ) else {
-            return XCTFail("expected motors")
+    private func motors(_ command: DrawingCommand) -> (left: Float, right: Float)? {
+        guard case let .motors(left, right) = command else {
+            XCTFail("expected motors, got \(command)")
+            return nil
         }
-        XCTAssertGreaterThan(left, 0)
-        XCTAssertEqual(left, right, accuracy: 1e-5)
-        XCTAssertEqual(controller.phase, .driving)
+        return (left, right)
     }
 
-    func testControllerTurnsLeftOnTheSpotForACornerOnTheLeft() {
+    func testControllerDrivesStraightWhenFacingTheCorner() {
+        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, -0.4)])
+        guard let m = motors(controller.step(point: SIMD2<Float>(0, 0), forward: facingMinusZ)) else {
+            return
+        }
+        XCTAssertGreaterThan(m.left, 0)
+        XCTAssertEqual(m.left, m.right, accuracy: 1e-5)
+    }
+
+    func testControllerTurnsLeftForACornerOnTheLeft() {
+        // Turning left swings the point under the camera to the left.
         var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(-0.4, 0)])
-        XCTAssertEqual(controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ), .motors(left: -1, right: 1))
-        XCTAssertEqual(controller.phase, .turning)
+        guard let m = motors(controller.step(point: SIMD2<Float>(0, 0), forward: facingMinusZ)) else {
+            return
+        }
+        XCTAssertLessThan(m.left, 0)
+        XCTAssertGreaterThan(m.right, 0)
     }
 
     func testControllerTurnsRightForACornerOnTheRight() {
         var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0.4, 0)])
-        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ) else {
-            return XCTFail("expected motors")
+        guard let m = motors(controller.step(point: SIMD2<Float>(0, 0), forward: facingMinusZ)) else {
+            return
         }
-        XCTAssertGreaterThan(left, 0)
-        XCTAssertLessThan(right, 0)
+        XCTAssertGreaterThan(m.left, 0)
+        XCTAssertLessThan(m.right, 0)
     }
 
-    func testControllerSteersBackTowardTheLine() {
-        // Heading a little right of the corner: the right wheels speed up to steer left.
+    func testControllerSteersBackOntoTheLine() {
+        // Right of the line: the right wheels speed up to steer left.
         var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, -0.4)])
-        let slightlyRight = simd_normalize(SIMD2<Float>(0.05, -1))
-        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, 0), forward: slightlyRight) else {
-            return XCTFail("expected motors")
+        guard let m = motors(controller.step(point: SIMD2<Float>(0.02, -0.1), forward: facingMinusZ)) else {
+            return
         }
-        XCTAssertGreaterThan(right, left)
+        XCTAssertGreaterThan(m.right, m.left)
+        XCTAssertGreaterThan(m.left + m.right, 0)
+    }
+
+    func testControllerBacksUpForACornerBehind() {
+        var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, 0.4)])
+        guard let m = motors(controller.step(point: SIMD2<Float>(0, 0), forward: facingMinusZ)) else {
+            return
+        }
+        XCTAssertLessThan(m.left, 0)
+        XCTAssertLessThan(m.right, 0)
     }
 
     func testControllerMovesOnAfterPassingACornerAndFinishes() {
         var controller = DrawingController(waypoints: [SIMD2<Float>(0, 0), SIMD2<Float>(0, -0.4), SIMD2<Float>(0.4, -0.4)])
-        _ = controller.step(pen: SIMD2<Float>(0, 0), forward: facingMinusZ)
+        _ = controller.step(point: SIMD2<Float>(0, 0), forward: facingMinusZ)
         XCTAssertEqual(controller.currentLine, 1)
-        // Slightly past the first corner: next line, turning right.
-        guard case let .motors(left, right) = controller.step(pen: SIMD2<Float>(0, -0.41), forward: facingMinusZ) else {
-            return XCTFail("expected motors")
+        // Slightly past the first corner: next line, swinging right.
+        guard let m = motors(controller.step(point: SIMD2<Float>(0, -0.41), forward: facingMinusZ)) else {
+            return
         }
         XCTAssertEqual(controller.currentLine, 2)
-        XCTAssertGreaterThan(left, 0)
-        XCTAssertLessThan(right, 0)
+        XCTAssertGreaterThan(m.left, m.right)
         // At the last corner: done.
-        XCTAssertEqual(controller.step(pen: SIMD2<Float>(0.4, -0.4), forward: SIMD2<Float>(1, 0)), .finished)
+        XCTAssertEqual(controller.step(point: SIMD2<Float>(0.4, -0.4), forward: SIMD2<Float>(1, 0)), .finished)
         XCTAssertTrue(controller.isFinished)
     }
 
-    func testSimulatedRobotDrawsTheStarWithinTwoCentimeters() {
-        // A simple differential-drive simulation with the pen at the center of rotation.
-        let path = DrawingMath.prepare(DrawingShape.star.points)!
-        let corners = DrawingMath.floorWaypoints(unit: path, size: 0.4, pen: SIMD2<Float>(0, 0), forward: facingMinusZ)
-        var controller = DrawingController(waypoints: corners)
-        var pen = SIMD2<Float>(0, 0)
+    /// Simulates a four-wheel robot whose camera is `cameraAhead` in front of its turning center, drawing `shape`.
+    /// Commands reach the wheels `delay` seconds late, like over Bluetooth. Returns the camera's path and the corners.
+    private func simulate(_ shape: DrawingShape, cameraAhead: Float, trackWidth: Float, delay: Float = 0.1)
+        -> (corners: [SIMD2<Float>], reached: [SIMD2<Float>], path: [SIMD2<Float>], finished: Bool) {
+        let maxSpeed: Float = 0.15, dt: Float = 1.0 / 30
+        var center = SIMD2<Float>(0, cameraAhead)
         var heading = atan2(facingMinusZ.y, facingMinusZ.x)
-        let maxSpeed: Float = 0.25, wheelBase: Float = 0.15, dt: Float = 1.0 / 30
-        var reached = [pen]
+        var forward: SIMD2<Float> { SIMD2<Float>(cos(heading), sin(heading)) }
+        var point: SIMD2<Float> { center + forward * cameraAhead }
+
+        let unit = DrawingMath.prepare(shape.points)!
+        let corners = DrawingMath.floorWaypoints(unit: unit, size: 0.4, start: point, forward: forward)
+        var controller = DrawingController(waypoints: corners)
+        var pending = Array(repeating: (left: Float(0), right: Float(0)), count: Int((delay / dt).rounded()) + 1)
+        var reached = [point], path = [point]
         var lastLine = controller.currentLine
-        for _ in 0..<30 * 120 {
-            let forward = SIMD2<Float>(cos(heading), sin(heading))
-            guard case let .motors(left, right) = controller.step(pen: pen, forward: forward) else {
-                break
-            }
+        for _ in 0..<30 * 180 {
+            let command = controller.step(point: point, forward: forward)
             if controller.currentLine != lastLine {
                 lastLine = controller.currentLine
-                reached.append(pen)
+                reached.append(point)
             }
-            let l = max(-1, min(1, left)) * maxSpeed, r = max(-1, min(1, right)) * maxSpeed
-            pen += forward * ((l + r) / 2) * dt
-            // Positive yaw rate turns left; with ARKit (x, z) seen from above that is decreasing atan2 angle.
-            heading -= (r - l) / wheelBase * dt
+            guard case let .motors(left, right) = command else {
+                break
+            }
+            pending.append((left, right))
+            let applied = pending.removeFirst()
+            let l = max(-1, min(1, applied.left)) * maxSpeed, r = max(-1, min(1, applied.right)) * maxSpeed
+            center += forward * ((l + r) / 2) * dt
+            // Turning left decreases the heading angle in ARKit's (x, z) seen from above.
+            heading -= (r - l) / trackWidth * dt
+            path.append(point)
         }
-        XCTAssertTrue(controller.isFinished)
-        reached.append(pen)
-        XCTAssertEqual(reached.count, corners.count)
-        for (actual, planned) in zip(reached, corners) {
-            XCTAssertLessThan(simd_distance(actual, planned), 0.02)
+        reached.append(point)
+        return (corners, reached, path, controller.isFinished)
+    }
+
+    /// Largest distance from a point of `path` to the nearest line of the drawing.
+    private func worstDeviation(_ path: [SIMD2<Float>], from corners: [SIMD2<Float>]) -> Float {
+        path.map { p in
+            zip(corners, corners.dropFirst()).map { a, b -> Float in
+                let d = b - a
+                let t = max(0, min(1, simd_dot(p - a, d) / simd_length_squared(d)))
+                return simd_distance(p, a + d * t)
+            }.min()!
+        }.max()!
+    }
+
+    func testSimulatedRobotDrawsEveryShapeUnderThePhone() {
+        // Different camera positions and wheel slip (a wider effective track turns slower): no tuning needed.
+        for (ahead, track) in [(Float(0.1), Float(0.3)), (0.06, 0.2), (0.15, 0.45)] {
+            for shape in DrawingShape.allCases {
+                let run = simulate(shape, cameraAhead: ahead, trackWidth: track)
+                XCTAssertTrue(run.finished, "\(shape) \(ahead) \(track)")
+                XCTAssertEqual(run.reached.count, run.corners.count, "\(shape)")
+                for (actual, planned) in zip(run.reached, run.corners) {
+                    XCTAssertLessThan(simd_distance(actual, planned), 0.025, "\(shape) \(ahead) \(track)")
+                }
+                XCTAssertLessThan(worstDeviation(run.path, from: run.corners), 0.03, "\(shape) \(ahead) \(track)")
+            }
         }
     }
 }

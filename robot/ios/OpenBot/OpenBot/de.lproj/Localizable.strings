@@ -202,7 +202,7 @@
 
 /* Drawing Robot */
 "drawingRobot" = "Zeichenroboter";
-"drawingRobotHint" = "Wähle eine Form oder zeichne eine Linie in das Feld. Der Roboter startet an seiner Position und schaut zum oberen Rand der Zeichnung. Drücke Start.";
+"drawingRobotHint" = "Wähle eine Form oder zeichne eine Linie in das Feld. Die Zeichnung beginnt direkt unter der Kamera des Handys, der obere Rand liegt geradeaus. Setze den Stift dort an und drücke Start.";
 "drawingRobotDrawHint" = "Zeichne eine durchgehende Linie in das Feld.";
 "drawingRobotTooShort" = "Die Linie ist zu kurz. Zeichne eine größere Form.";
 "drawingRobotLines" = "%d Linien bereit. Drücke Start zum Zeichnen.";
@@ -213,7 +213,6 @@
 "drawingRobotNotConnected" = "Verbinde zuerst den Roboter über Bluetooth.";
 "drawingRobotNoAR" = "Dieses Gerät unterstützt kein ARKit-Welttracking.";
 "drawingRobotSize" = "Größe %d cm";
-"drawingRobotPenOffset" = "Stift hinter Kamera %d cm";
 "drawingRobotPower" = "Motorleistung %d%%";
 
 /* Model Management filter dropdown */

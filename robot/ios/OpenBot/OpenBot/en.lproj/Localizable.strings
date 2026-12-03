@@ -202,7 +202,7 @@
 
 /* Drawing Robot */
 "drawingRobot" = "Drawing Robot";
-"drawingRobotHint" = "Pick a shape or draw one line in the box. The robot starts where it stands, facing the top of the drawing. Press Start.";
+"drawingRobotHint" = "Pick a shape or draw one line in the box. The drawing starts right under the phone's camera, with the top of the drawing straight ahead. Put the pen there and press Start.";
 "drawingRobotDrawHint" = "Draw one continuous line in the box.";
 "drawingRobotTooShort" = "That line is too short. Draw a bigger shape.";
 "drawingRobotLines" = "%d lines ready. Press Start to draw.";
@@ -213,7 +213,6 @@
 "drawingRobotNotConnected" = "Connect the robot over Bluetooth first.";
 "drawingRobotNoAR" = "This device doesn't support ARKit world tracking.";
 "drawingRobotSize" = "Size %d cm";
-"drawingRobotPenOffset" = "Pen behind camera %d cm";
 "drawingRobotPower" = "Motor power %d%%";
 
 /* Model Management filter dropdown */

@@ -202,7 +202,7 @@
 
 /* Drawing Robot */
 "drawingRobot" = "绘图机器人";
-"drawingRobotHint" = "选择一个形状，或在方框中画一条线。机器人从当前位置出发，面朝图形的上方。按开始。";
+"drawingRobotHint" = "选择一个形状，或在方框中画一条线。图形从手机摄像头正下方开始，图形的上方朝向正前方。把笔装在那里，然后按开始。";
 "drawingRobotDrawHint" = "在方框中画一条连续的线。";
 "drawingRobotTooShort" = "这条线太短了。请画一个更大的形状。";
 "drawingRobotLines" = "已准备 %d 条线。按开始进行绘制。";
@@ -213,7 +213,6 @@
 "drawingRobotNotConnected" = "请先通过蓝牙连接机器人。";
 "drawingRobotNoAR" = "此设备不支持 ARKit 世界跟踪。";
 "drawingRobotSize" = "大小 %d 厘米";
-"drawingRobotPenOffset" = "笔在摄像头后方 %d 厘米";
 "drawingRobotPower" = "电机功率 %d%%";
 
 /* Model Management filter dropdown */

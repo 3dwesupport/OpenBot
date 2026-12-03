@@ -137,13 +137,13 @@ enum DrawingMath {
         SIMD2<Float>(-forward.y, forward.x)
     }
 
-    /// The pen sits at the robot's center of rotation, `penOffset` meters behind the camera.
-    static func penPosition(camera: simd_float3, forward: SIMD2<Float>, penOffset: Float) -> SIMD2<Float> {
-        SIMD2<Float>(camera.x, camera.z) - forward * penOffset
+    /// The point on the floor right under the phone's camera. This is the point that draws.
+    static func floorPoint(camera: simd_float3) -> SIMD2<Float> {
+        SIMD2<Float>(camera.x, camera.z)
     }
 
-    /// Lays the drawing out on the floor: its first point at the pen, "up" on the screen straight ahead of the robot.
-    static func floorWaypoints(unit: [CGPoint], size: Float, pen: SIMD2<Float>, forward: SIMD2<Float>) -> [SIMD2<Float>] {
+    /// Lays the drawing out on the floor: its first point at `start`, "up" on the screen straight ahead of the robot.
+    static func floorWaypoints(unit: [CGPoint], size: Float, start: SIMD2<Float>, forward: SIMD2<Float>) -> [SIMD2<Float>] {
         guard let first = unit.first else {
             return []
         }
@@ -151,7 +151,7 @@ enum DrawingMath {
         return unit.map { p in
             let dx = Float(p.x - first.x) * size
             let up = Float(first.y - p.y) * size
-            return pen + right * dx + forward * up
+            return start + right * dx + forward * up
         }
     }
 
@@ -182,33 +182,27 @@ enum DrawingCommand: Equatable {
     case finished
 }
 
-/// Drives the pen through a list of floor points: turn on the spot to face the next corner, then drive
-/// straight to it with small steering corrections. Uses measured positions, so wheel slip is corrected.
+/// Moves the point under the camera through a list of floor points.
+///
+/// The camera sits ahead of the wheels' turning center, so the point under it can be pushed in any direction:
+/// driving moves it forward and turning swings it sideways. Each step picks the way the point should move
+/// (along the line, pulled back onto it) and splits that into driving and turning. So the robot draws sharp
+/// corners without stopping to turn on the spot, and it doesn't need to know exactly how far ahead the camera
+/// is. Positions are measured, so wheel slip is corrected.
 struct DrawingController {
-    enum Phase {
-        case turning, driving
-    }
-
-    /// Start driving once the heading is this close (radians).
-    static let turnTolerance: Float = 4 * .pi / 180
-    /// While driving, a heading error larger than this stops and turns again.
-    static let returnThreshold: Float = 25 * .pi / 180
     /// A corner counts as reached within this distance (meters).
     static let arriveDistance: Float = 0.015
-    /// Close to a corner, heading corrections are switched off so the robot doesn't swerve around it.
-    static let noSteerDistance: Float = 0.05
-
-    // Gains, as a fraction of the power setting.
-    static let turnGain: Float = 1.5          // per radian
-    static let minTurn: Float = 0.6
-    static let driveGain: Float = 5           // per meter
-    static let minDrive: Float = 0.6
-    static let steerGain: Float = 1.2         // per radian
-    static let maxSteer: Float = 0.3
+    /// Speed toward the corner per meter still to go, as a fraction of the power setting.
+    static let driveGain: Float = 5
+    static let minSpeed: Float = 0.6
+    /// How hard the point is pulled back onto the line, per meter off it.
+    static let lineGain: Float = 8
+    /// How much turning it takes to move the point sideways, compared with driving it forward. It depends on how
+    /// far the camera is ahead of the turning center; a wrong value only makes corrections slower or quicker.
+    static let turnGain: Float = 1.5
 
     let waypoints: [SIMD2<Float>]
     private(set) var target = 1
-    private(set) var phase = Phase.turning
 
     init(waypoints: [SIMD2<Float>]) {
         self.waypoints = waypoints
@@ -227,41 +221,36 @@ struct DrawingController {
         target >= waypoints.count
     }
 
-    mutating func step(pen: SIMD2<Float>, forward: SIMD2<Float>) -> DrawingCommand {
+    mutating func step(point: SIMD2<Float>, forward: SIMD2<Float>) -> DrawingCommand {
         while target < waypoints.count {
             let from = waypoints[target - 1]
             let goal = waypoints[target]
-            let toGoal = goal - pen
-            let distance = simd_length(toGoal)
+            let distance = simd_distance(goal, point)
             let segment = goal - from
-            let segmentLength = simd_length(segment)
-            let along = segmentLength > 1e-6 ? simd_dot(pen - from, segment / segmentLength) : segmentLength
-            let reached = distance < DrawingController.arriveDistance || (phase == .driving && along >= segmentLength)
-            if reached {
+            let length = simd_length(segment)
+            guard distance >= DrawingController.arriveDistance, length > 1e-6 else {
                 target += 1
-                phase = .turning
+                continue
+            }
+            let direction = segment / length
+            let along = simd_dot(point - from, direction)
+            if along >= length {
+                // Past the corner, even if a little off to the side.
+                target += 1
                 continue
             }
 
-            let error = DrawingMath.headingError(forward: forward, direction: toGoal)
-            if phase == .driving && abs(error) > DrawingController.returnThreshold && distance > DrawingController.noSteerDistance {
-                phase = .turning
-            }
-            if phase == .turning {
-                if abs(error) > DrawingController.turnTolerance {
-                    let power = min(1, max(DrawingController.minTurn, DrawingController.turnGain * abs(error)))
-                    // Positive error: the corner is to the left, so the left wheels go back.
-                    return error > 0 ? .motors(left: -power, right: power) : .motors(left: power, right: -power)
-                }
-                phase = .driving
-            }
+            // Where the point should go: along the line toward the corner, and back onto the line.
+            let offLine = from + direction * along - point
+            let speed = min(1, max(DrawingController.minSpeed, DrawingController.driveGain * distance))
+            let velocity = direction * speed + offLine * DrawingController.lineGain
 
-            let speed = min(1, max(DrawingController.minDrive, DrawingController.driveGain * distance))
-            var steer: Float = 0
-            if distance > DrawingController.noSteerDistance {
-                steer = max(-DrawingController.maxSteer, min(DrawingController.maxSteer, DrawingController.steerGain * error))
-            }
-            return .motors(left: speed - steer, right: speed + steer)
+            // Forward part: drive. Sideways part: turn (turning left moves the point to the left).
+            let drive = simd_dot(velocity, forward)
+            let turn = -DrawingController.turnGain * simd_dot(velocity, DrawingMath.floorRight(forward))
+            // Keep both wheels within full power without changing the direction the point moves.
+            let scale = max(1, abs(drive) + abs(turn))
+            return .motors(left: (drive - turn) / scale, right: (drive + turn) / scale)
         }
         return .finished
     }

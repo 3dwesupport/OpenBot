@@ -202,7 +202,7 @@
 
 /* Drawing Robot */
 "drawingRobot" = "그리기 로봇";
-"drawingRobotHint" = "모양을 고르거나 상자 안에 선을 하나 그리세요. 로봇은 지금 위치에서 그림의 위쪽을 향한 채 시작합니다. 시작을 누르세요.";
+"drawingRobotHint" = "모양을 고르거나 상자 안에 선을 하나 그리세요. 그림은 휴대폰 카메라 바로 아래에서 시작하고, 그림의 위쪽이 정면입니다. 펜을 그곳에 달고 시작을 누르세요.";
 "drawingRobotDrawHint" = "상자 안에 이어진 선 하나를 그리세요.";
 "drawingRobotTooShort" = "선이 너무 짧습니다. 더 큰 모양을 그리세요.";
 "drawingRobotLines" = "선 %d개 준비됨. 시작을 눌러 그리세요.";
@@ -213,7 +213,6 @@
 "drawingRobotNotConnected" = "먼저 블루투스로 로봇을 연결하세요.";
 "drawingRobotNoAR" = "이 기기는 ARKit 월드 트래킹을 지원하지 않습니다.";
 "drawingRobotSize" = "크기 %d cm";
-"drawingRobotPenOffset" = "카메라 뒤 펜 거리 %d cm";
 "drawingRobotPower" = "모터 출력 %d%%";
 
 /* Model Management filter dropdown */
