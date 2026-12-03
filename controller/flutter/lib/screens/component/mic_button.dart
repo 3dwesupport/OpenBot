@@ -59,7 +59,10 @@ class _MicButtonState extends State<MicButton> with TickerProviderStateMixin {
 
   void _onStateChange() {
     if (!mounted) return;
-    setState(() {});
+    // Service went idle on its own (e.g. connection error): show the mic as off.
+    setState(() {
+      if (_rt.isIdle) _alwaysOn = false;
+    });
     if (_isOn) {
       if (!_pulseCtrl.isAnimating) _pulseCtrl.repeat(reverse: true);
       if (!_waveCtrl.isAnimating) _waveCtrl.repeat();

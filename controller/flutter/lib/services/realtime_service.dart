@@ -1,24 +1,35 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_sound/flutter_sound.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:openbot_controller/buttonCommands/buttonCommands.dart';
 import 'package:openbot_controller/globals.dart';
+import 'package:openbot_controller/services/assistant/assistant_instructions.dart';
+import 'package:openbot_controller/services/assistant/assistant_settings.dart';
+import 'package:openbot_controller/services/assistant/assistant_tools.dart';
+import 'package:openbot_controller/services/assistant/gemini_live_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 enum RealtimeState { idle, listening, processing }
 
-/// Mic → websocket → AI drives the robot from voice.
+/// Mic → Gemini Live → AI drives the robot from voice.
 class RealtimeService {
   RealtimeService._();
   static final RealtimeService instance = RealtimeService._();
 
-  static const _wsUrl = 'ws://192.168.1.19:8000/ws/realtime';
+  static const int _sampleRate = 16000;
+  // About 5 s of audio kept while the session is still connecting.
+  static const int _maxPendingAudioBytes = _sampleRate * 2 * 5;
+  // A session that closes this soon after opening is treated as a failure.
+  static const Duration _minHealthySession = Duration(seconds: 3);
 
-  WebSocket? _ws;
-  StreamSubscription? _wsSub;
+  GeminiLiveClient? _gemini;
+  Future<bool>? _connecting;
+  DateTime? _connectedAt;
+  final List<Uint8List> _pendingAudio = [];
+  int _pendingAudioBytes = 0;
+  bool _streamEndPending = false;
 
   final FlutterSoundRecorder _recorder = FlutterSoundRecorder();
   bool _recorderOpened = false;
@@ -26,22 +37,22 @@ class RealtimeService {
   StreamSubscription? _audioSub;
   final List<Uint8List> _audioBatch = [];
   Timer? _batchTimer;
-  Timer? _driveTimer;               // auto-stops robot after drive(seconds: N)
-  Timer? _lightsTimer;              // auto-dims lights after lights(seconds: N)
+  Timer? _driveTimer; // auto-stops robot after drive(seconds: N)
+  Timer? _lightsTimer; // auto-dims lights after lights(seconds: N)
 
-  bool _commitPending = false;
   bool _stopping = false;
   bool _routineCancelled = false;
-
-  static const int _minCommitBytes = 4800;
-  int _audioBytesSinceResponse = 0;
 
   RealtimeState _state = RealtimeState.idle;
 
   VoidCallback? onStateChange;
   VoidCallback? onResponseDone;
+
   /// Called with brightness 0–100 so the torch button stays in sync.
   void Function(int percent)? onLightsChanged;
+
+  /// Called when the mic is used before a Gemini API key is saved (opens Settings).
+  VoidCallback? onApiKeyMissing;
 
   RealtimeState get state => _state;
   bool get isIdle => _state == RealtimeState.idle;
@@ -94,15 +105,20 @@ class RealtimeService {
   Future<bool> start() async {
     if (!isIdle) return false;
     _stopping = false;
-    _audioBytesSinceResponse = 0;
+    _streamEndPending = false;
     print('start requested');
+    if ((await AssistantSettings.apiKey()).isEmpty) {
+      Fluttertoast.showToast(msg: 'Add your Gemini API key in Settings to use voice control.');
+      onApiKeyMissing?.call();
+      return false;
+    }
     try {
       if (!await _ensureMicPermission()) return false;
       await _ensureRecorderOpen();
       await _startMic();
       _setState(RealtimeState.listening);
-      _connectWs();
-      print('mic started, connecting websocket to $_wsUrl');
+      unawaited(_connectForMic());
+      print('mic started');
       return true;
     } catch (e) {
       print('start failed: $e');
@@ -112,77 +128,18 @@ class RealtimeService {
     }
   }
 
-  Future<void> _connectWs() async {
-    if (_ws != null) {
-      print('websocket already connected');
-      return;
-    }
-    print('websocket connect attempt');
-    try {
-      final ws = await WebSocket.connect(_wsUrl)
-          .timeout(const Duration(seconds: 5));
-      print('websocket after attempt@@@@@@');
-
-      if (_stopping) {
-        print('websocket opened while stopping, closing');
-        await ws.close();
-        return;
-      }
-      _ws = ws;
-      print('websocket connected');
-      _wsSub = _ws!.listen(
-        _onMessage,
-        onError: (err) {
-          print('websocket error: $err');
-          _closeWs('stream error');
-        },
-        onDone: () {
-          print('websocket stream done');
-          _closeWs('stream done');
-        },
-      );
-      if (_commitPending) {
-        print('sending queued commit after websocket connect');
-        _commitPending = false;
-        commit();
-      }
-    } catch (e) {
-      print('websocket connect error: $e');
-    }
-  }
-
-  void _closeWs([String reason = 'manual']) {
-    print('closing websocket ($reason)');
-    _wsSub?.cancel();
-    _wsSub = null;
-    _ws?.close();
-    _ws = null;
-    print('websocket closed');
-  }
-
-  /// PTT released — send audio and wait for reply.
+  /// PTT released — send the rest of the audio and end the user's turn.
   Future<void> commitAndStop() async {
     if (isIdle) return;
-    print('commitAndStop requested (audio since last response: $_audioBytesSinceResponse bytes)');
-    _commitPending = false;
-    if (_audioBytesSinceResponse >= _minCommitBytes) {
-      _send({'type': 'commit'});
+    print('commitAndStop requested');
+    await _stopMic(flush: true);
+    final gemini = _gemini;
+    if (gemini != null && gemini.isReady) {
+      gemini.sendAudioStreamEnd();
     } else {
-      print('skip commit on release — no new speech after last response');
-      _send({'type': 'clear'});
+      _streamEndPending = true;
     }
-    await _stopMic();
     _setState(RealtimeState.idle);
-  }
-
-  /// Send commit to the voice backend (queued if websocket not ready).
-  void commit() {
-    if (isListening) {
-      _setState(RealtimeState.processing);
-      _send({'type': 'commit'});
-    } else if (!isIdle) {
-      _commitPending = true;
-    }
   }
 
   /// Stop mic; optional full backend teardown.
@@ -190,51 +147,178 @@ class RealtimeService {
     if (isIdle) return;
     print('stop requested');
     _stopping = disconnectBackend;
-    _commitPending = false;
-    if (disconnectBackend) _closeWs('stop');
+    if (disconnectBackend) _closeSession();
     await _stopMic();
-    _driveTimer?.cancel();
-    _lightsTimer?.cancel();
+    _clearPendingAudio();
     _setState(RealtimeState.idle);
   }
 
-  /// Connect websocket when video session is live.
+  /// Pre-connect when the robot connects so the first command is fast.
   Future<void> connectBackend() async {
     print('connectBackend requested');
     _stopping = false;
-    await _connectWs();
+    if ((await AssistantSettings.apiKey()).isEmpty) return;
+    if (!await _ensureSession()) print('pre-connect failed: $_lastError');
   }
 
-  /// Drop websocket when robot disconnects.
+  /// Drop the Gemini session when the robot disconnects.
   Future<void> disconnectBackend() async {
     print('disconnectBackend requested');
     _stopping = true;
-    _commitPending = false;
-    _closeWs('device disconnected');
+    _closeSession();
   }
 
-  void _onMessage(dynamic raw) {
-    if (raw is! String) return;
-    try {
-      final msg = jsonDecode(raw) as Map<String, dynamic>;
-      print(' websocket message@@@@@@: $msg');
+  /// Drops the session so the next start uses the new key or model.
+  Future<void> resetSession() async {
+    print('resetSession requested');
+    _closeSession();
+    _gemini = null;
+    await _stopListening();
+  }
 
-      final type = msg['type'] as String? ?? '';
-      print('incoming websocket message: $type');
-      switch (type) {
-        case 'robot_command':
-          _audioBytesSinceResponse = 0;
-          _executeCommand(msg);
-          break;
-        case 'response_done':
-          _audioBytesSinceResponse = 0;
-          if (isProcessing) _setState(RealtimeState.listening);
-          onResponseDone?.call();
-          break;
-      }
-    } catch (e) {
-      print('message parse/handle error: $e');
+  /// Turns the mic off but leaves running robot commands and timers alone.
+  Future<void> _stopListening() async {
+    if (isIdle) return;
+    await _stopMic();
+    _clearPendingAudio();
+    _setState(RealtimeState.idle);
+  }
+
+  String? _lastError;
+
+  /// Reuses the open session or starts one; false if Gemini is unreachable.
+  Future<bool> _ensureSession() {
+    if (_gemini?.isReady ?? false) return Future.value(true);
+    return _connecting ??= _openSession().whenComplete(() => _connecting = null);
+  }
+
+  Future<bool> _openSession() async {
+    final apiKey = await AssistantSettings.apiKey();
+    if (apiKey.isEmpty) {
+      _lastError = 'Add your Gemini API key first.';
+      return false;
     }
+    final model = await AssistantSettings.model();
+    final gemini = _gemini ??= GeminiLiveClient(
+      onToolCalls: _onToolCalls,
+      onTurnComplete: _onTurnComplete,
+      onClosed: _onSessionClosed,
+    );
+
+    print('connecting to Gemini ($model)');
+    try {
+      await gemini.connect(
+        apiKey: apiKey,
+        model: model,
+        systemInstruction: assistantInstructions,
+        functionDeclarations: AssistantTools.declarations,
+      );
+    } catch (e) {
+      _lastError = e is AssistantException ? e.message : '$e';
+      print('Gemini connect failed: $_lastError');
+      return false;
+    }
+
+    // Robot disconnected or settings changed while connecting.
+    if (_stopping || !identical(gemini, _gemini)) {
+      gemini.close();
+      return false;
+    }
+    print('Gemini session ready');
+    _connectedAt = DateTime.now();
+    _flushPendingAudio();
+    return true;
+  }
+
+  /// Connects for an active mic; stops listening if Gemini is unreachable.
+  Future<void> _connectForMic() async {
+    if (await _ensureSession()) return;
+    _clearPendingAudio();
+    if (_stopping) return;
+    Fluttertoast.showToast(msg: 'Voice control: ${_lastError ?? 'connection failed'}');
+    await _stopListening();
+  }
+
+  void _closeSession() {
+    _gemini?.close();
+    _connectedAt = null;
+    _clearPendingAudio();
+  }
+
+  void _onSessionClosed(String? error) {
+    final connectedAt = _connectedAt;
+    _connectedAt = null;
+    print('Gemini session closed: ${error ?? 'reconnect needed'}');
+    // Idle: the next start() reconnects.
+    if (isIdle || _stopping) return;
+
+    final shortLived =
+        connectedAt != null && DateTime.now().difference(connectedAt) < _minHealthySession;
+    if (error != null || shortLived) {
+      Fluttertoast.showToast(msg: 'Voice control: ${error ?? 'connection lost'}');
+      unawaited(_stopListening());
+      return;
+    }
+    unawaited(_connectForMic());
+  }
+
+  void _onToolCalls(List<GeminiToolCall> calls) {
+    final responses = [
+      for (final call in calls) {'id': call.id, 'name': call.name, 'response': _runTool(call)},
+    ];
+    _gemini?.sendToolResponses(responses);
+  }
+
+  Map<String, dynamic> _runTool(GeminiToolCall call) {
+    try {
+      final cmd = AssistantTools.toCommand(call.name, call.args);
+      if (cmd == null) return {'error': 'Unknown function: ${call.name}'};
+      print('robot command: $cmd');
+      _executeCommand(cmd);
+      return {'result': 'ok'};
+    } catch (e) {
+      print('tool ${call.name} failed: $e');
+      return {'error': 'Command failed'};
+    }
+  }
+
+  void _onTurnComplete() {
+    if (isProcessing) _setState(RealtimeState.listening);
+    onResponseDone?.call();
+  }
+
+  void _sendAudio(Uint8List pcm) {
+    final gemini = _gemini;
+    if (gemini != null && gemini.isReady) {
+      gemini.sendAudio(pcm);
+      return;
+    }
+    // Keep the newest audio until the session is ready.
+    _pendingAudio.add(pcm);
+    _pendingAudioBytes += pcm.length;
+    while (_pendingAudioBytes > _maxPendingAudioBytes && _pendingAudio.isNotEmpty) {
+      _pendingAudioBytes -= _pendingAudio.removeAt(0).length;
+    }
+  }
+
+  void _flushPendingAudio() {
+    final gemini = _gemini;
+    if (gemini == null || !gemini.isReady) return;
+    for (final chunk in _pendingAudio) {
+      gemini.sendAudio(chunk);
+    }
+    _pendingAudio.clear();
+    _pendingAudioBytes = 0;
+    if (_streamEndPending) {
+      _streamEndPending = false;
+      gemini.sendAudioStreamEnd();
+    }
+  }
+
+  void _clearPendingAudio() {
+    _pendingAudio.clear();
+    _pendingAudioBytes = 0;
+    _streamEndPending = false;
   }
 
   /// Parses r/l from [m], sends drive JSON.
@@ -373,24 +457,19 @@ class RealtimeService {
   }
 
   void _sendDriveJsonToRobot(double r, double l, {dynamic multiplier}) {
-    final driveCmd = <String, dynamic>{
-      'r': double.parse(r.toStringAsFixed(2)),
-      'l': double.parse(l.toStringAsFixed(2)),
-    };
-    final payload = <String, dynamic>{'driveCmd': driveCmd};
-    final m = multiplier?.toString().trim();
-    if (m == 'S' || m == 'M' || m == 'F') {
-      payload['multiplier'] = m;
-    }
-    clientSocket?.writeln(jsonEncode(payload));
+    clientSocket?.writeln(driveMessage(r, l, multiplier: multiplier));
   }
 
-  void _send(Map<String, dynamic> msg) {
-    try {
-      _ws?.add(jsonEncode(msg));
-    } catch (e) {
-      print('send failed: $e');
-    }
+  /// Joystick-style drive text; the iOS robot reads "r:" to ", " and "l:" to "}}".
+  @visibleForTesting
+  static String driveMessage(double r, double l, {dynamic multiplier}) {
+    final right = double.parse(r.toStringAsFixed(2));
+    final left = double.parse(l.toStringAsFixed(2));
+    final drive = 'driveCmd: {r:$right, l:$left}}';
+    final m = multiplier?.toString().trim();
+    // Multiplier goes first so the message still ends with "}}".
+    if (m == 'S' || m == 'M' || m == 'F') return '{"multiplier":"$m", $drive';
+    return '{$drive';
   }
 
   Future<void> _ensureRecorderOpen() async {
@@ -399,7 +478,9 @@ class RealtimeService {
       await _recorder.openRecorder();
       _recorderOpened = true;
     } catch (_) {
-      try { await _recorder.closeRecorder(); } catch (_) {}
+      try {
+        await _recorder.closeRecorder();
+      } catch (_) {}
       try {
         await _recorder.openRecorder();
         _recorderOpened = true;
@@ -412,46 +493,56 @@ class RealtimeService {
     _audioSub = _audioCtrl!.stream.listen((bytes) {
       if (bytes.isNotEmpty) _audioBatch.add(bytes);
     });
-    _batchTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (_audioBatch.isEmpty || _ws == null) { _audioBatch.clear(); return; }
-      final total  = _audioBatch.fold<int>(0, (s, b) => s + b.length);
-      final merged = Uint8List(total);
-      var offset   = 0;
-      for (final chunk in _audioBatch) {
-        merged.setRange(offset, offset + chunk.length, chunk);
-        offset += chunk.length;
-      }
-      _audioBatch.clear();
-      _audioBytesSinceResponse += merged.length;
-      _send({'type': 'audio', 'data': base64Encode(merged)});
-    });
+    _batchTimer = Timer.periodic(
+      const Duration(milliseconds: 100),
+      (_) => _sendAudioBatch(),
+    );
     await _recorder.startRecorder(
       toStream: _audioCtrl!.sink,
       codec: Codec.pcm16,
-      sampleRate: 24000,
+      sampleRate: _sampleRate,
       numChannels: 1,
     );
   }
 
-  Future<void> _stopMic() async {
+  /// Merges the buffered mic chunks and sends them as one message.
+  void _sendAudioBatch() {
+    if (_audioBatch.isEmpty) return;
+    final total = _audioBatch.fold<int>(0, (s, b) => s + b.length);
+    final merged = Uint8List(total);
+    var offset = 0;
+    for (final chunk in _audioBatch) {
+      merged.setRange(offset, offset + chunk.length, chunk);
+      offset += chunk.length;
+    }
+    _audioBatch.clear();
+    _sendAudio(merged);
+  }
+
+  /// [flush] sends the last buffered audio instead of dropping it.
+  Future<void> _stopMic({bool flush = false}) async {
     _batchTimer?.cancel();
     _batchTimer = null;
-    _audioBatch.clear();
     if (_recorder.isRecording) await _recorder.stopRecorder();
     await _audioSub?.cancel();
     _audioSub = null;
     await _audioCtrl?.close();
     _audioCtrl = null;
+    if (flush) _sendAudioBatch();
+    _audioBatch.clear();
   }
 
   /// Open the recorder early so the first PTT tap is faster.
   Future<void> preWarm() async {
-    try { await _ensureRecorderOpen(); } catch (_) {}
+    try {
+      await _ensureRecorderOpen();
+    } catch (_) {}
   }
 
-  /// Release mic and websocket when the controller screen goes away.
+  /// Release mic and Gemini session when the controller screen goes away.
   Future<void> dispose() async {
     await stop(disconnectBackend: true);
+    _closeSession();
     if (_recorderOpened) {
       await _recorder.closeRecorder();
       _recorderOpened = false;

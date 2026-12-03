@@ -204,6 +204,9 @@ class ControllerState extends State<Controller> {
     RealtimeService.instance.onLightsChanged = (percent) {
       if (mounted) setState(() => _lights.applyLevel(percent));
     };
+    RealtimeService.instance.onApiKeyMissing = () {
+      if (mounted) setState(() => isSettings = true);
+    };
     registerNewService();
     videoConnection();
     getNewDiscoverServices();
@@ -212,6 +215,7 @@ class ControllerState extends State<Controller> {
   @override
   void dispose() {
     RealtimeService.instance.onLightsChanged = null;
+    RealtimeService.instance.onApiKeyMissing = null;
     super.dispose();
   }
 
