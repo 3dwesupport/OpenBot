@@ -202,7 +202,7 @@ class ControllerState extends State<Controller> {
   void initState() {
     super.initState();
     RealtimeService.instance.onLightsChanged = (percent) {
-      if (mounted) setState(() => _lights.applyLevel(percent));
+      if (mounted) setState(() => _lights.applyFromVoice(percent));
     };
     RealtimeService.instance.onApiKeyMissing = () {
       if (mounted) setState(() => isSettings = true);

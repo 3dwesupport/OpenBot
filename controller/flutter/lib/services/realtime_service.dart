@@ -339,11 +339,11 @@ class RealtimeService {
 
   void _sendIndicatorSide(String side) {
     if (side == 'left') {
-      clientSocket?.writeln('{command: INDICATOR_LEFT}');
+      ButtonCommands.toLeftIndicator();
     } else if (side == 'right') {
-      clientSocket?.writeln('{command: INDICATOR_RIGHT}');
+      ButtonCommands.toRightIndicator();
     } else {
-      clientSocket?.writeln('{command: INDICATOR_STOP}');
+      ButtonCommands.toStopIndicator();
     }
   }
 
@@ -376,7 +376,7 @@ class RealtimeService {
       final indicatorSecs = (m['seconds'] as num?)?.toInt();
       if (indicatorSecs != null && side != 'stop') {
         Timer(Duration(seconds: indicatorSecs), () {
-          clientSocket?.writeln('{command: INDICATOR_STOP}');
+          ButtonCommands.toStopIndicator();
         });
       }
     }
@@ -451,7 +451,7 @@ class RealtimeService {
 
     if (!_routineCancelled) {
       _sendDriveJsonToRobot(0, 0);
-      clientSocket?.writeln('{command: INDICATOR_STOP}');
+      ButtonCommands.toStopIndicator();
       _applyLightsLevel(0);
     }
   }

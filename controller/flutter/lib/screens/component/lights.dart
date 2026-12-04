@@ -47,6 +47,12 @@ class LightsSession {
     }
   }
 
+  /// Voice set the level, show the bar like a torch tap.
+  void applyFromVoice(int percent) {
+    applyLevel(percent);
+    if (percent > 0) showSlider = true;
+  }
+
   /// Robot sent LED_BRIGHTNESS over the socket.
   void applyFromRobot(int percent) => applyLevel(percent);
 

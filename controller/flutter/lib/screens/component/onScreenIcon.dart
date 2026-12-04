@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:openbot_controller/buttonCommands/buttonCommands.dart';
@@ -36,6 +38,7 @@ class OnScreenIconState extends State<OnScreenIcon> {
   bool leftIndicator = false;
   bool rightIndicator = false;
   String typeOfFragment = "";
+  StreamSubscription<IndicatorSide>? _indicatorSub;
 
   @override
   void initState() {
@@ -43,6 +46,20 @@ class OnScreenIconState extends State<OnScreenIcon> {
     leftIndicator = widget.indicatorLeft;
     rightIndicator = widget.indicatorRight;
     typeOfFragment = widget.fragmentType;
+    /// Glow right away, the iOS robot sends no indicator status
+    _indicatorSub = ButtonCommands.indicatorChanges.listen((side) {
+      if (!mounted) return;
+      setState(() {
+        leftIndicator = side == IndicatorSide.left;
+        rightIndicator = side == IndicatorSide.right;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _indicatorSub?.cancel();
+    super.dispose();
   }
 
   @override
