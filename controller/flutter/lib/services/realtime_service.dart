@@ -8,6 +8,7 @@ import 'package:openbot_controller/globals.dart';
 import 'package:openbot_controller/services/assistant/assistant_instructions.dart';
 import 'package:openbot_controller/services/assistant/assistant_settings.dart';
 import 'package:openbot_controller/services/assistant/assistant_tools.dart';
+import 'package:openbot_controller/services/assistant/assistant_voice_player.dart';
 import 'package:openbot_controller/services/assistant/gemini_live_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -32,6 +33,7 @@ class RealtimeService {
   bool _streamEndPending = false;
 
   final FlutterSoundRecorder _recorder = FlutterSoundRecorder();
+  final AssistantVoicePlayer _voice = AssistantVoicePlayer();
   bool _recorderOpened = false;
   StreamController<Uint8List>? _audioCtrl;
   StreamSubscription? _audioSub;
@@ -114,6 +116,8 @@ class RealtimeService {
     }
     try {
       if (!await _ensureMicPermission()) return false;
+      // The user is talking again, so cut off the last reply.
+      await _voice.stop();
       await _ensureRecorderOpen();
       await _startMic();
       _setState(RealtimeState.listening);
@@ -202,6 +206,8 @@ class RealtimeService {
     final gemini = _gemini ??= GeminiLiveClient(
       onToolCalls: _onToolCalls,
       onTurnComplete: _onTurnComplete,
+      onAudio: _voice.play,
+      onInterrupted: () => unawaited(_voice.stop()),
       onClosed: _onSessionClosed,
     );
 
@@ -241,6 +247,7 @@ class RealtimeService {
 
   void _closeSession() {
     _gemini?.close();
+    unawaited(_voice.stop());
     _connectedAt = null;
     _clearPendingAudio();
   }
@@ -491,10 +498,11 @@ class RealtimeService {
   Future<void> _startMic() async {
     _audioCtrl = StreamController<Uint8List>();
     _audioSub = _audioCtrl!.stream.listen((bytes) {
-      if (bytes.isNotEmpty) _audioBatch.add(bytes);
+      // Skip mic audio while the reply plays, so Gemini does not hear itself.
+      if (bytes.isNotEmpty && !_voice.isSpeaking) _audioBatch.add(bytes);
     });
     _batchTimer = Timer.periodic(
-      const Duration(milliseconds: 100),
+      const Duration(milliseconds: 50),
       (_) => _sendAudioBatch(),
     );
     await _recorder.startRecorder(

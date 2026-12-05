@@ -15,11 +15,13 @@ class GeminiToolCall {
   const GeminiToolCall(this.id, this.name, this.args);
 }
 
-/// Minimal Gemini Live API client: audio in, function calls out.
+/// Minimal Gemini Live API client: audio in, function calls and spoken replies out.
 class GeminiLiveClient {
   GeminiLiveClient({
     required this.onToolCalls,
     required this.onTurnComplete,
+    required this.onAudio,
+    required this.onInterrupted,
     required this.onClosed,
     @visibleForTesting this.endpoint = _liveEndpoint,
   });
@@ -27,12 +29,19 @@ class GeminiLiveClient {
   static const String _liveEndpoint =
       'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
   static const String _audioMimeType = 'audio/pcm;rate=16000';
+  static const String _voiceName = 'Aoede';
   static const Duration _connectTimeout = Duration(seconds: 10);
   static const Duration _setupTimeout = Duration(seconds: 10);
   static const AssistantException _cancelled = AssistantException('Connection cancelled.');
 
   final void Function(List<GeminiToolCall> calls) onToolCalls;
   final VoidCallback onTurnComplete;
+
+  /// One chunk of Gemini's spoken reply, 24 kHz mono PCM16.
+  final void Function(Uint8List pcm16) onAudio;
+
+  /// The user spoke over the reply; drop what is still playing.
+  final VoidCallback onInterrupted;
 
   /// Session ended by the server. [error] is null when it can simply reconnect.
   final void Function(String? error) onClosed;
@@ -118,6 +127,11 @@ class GeminiLiveClient {
         'model': config.model,
         'generationConfig': {
           'responseModalities': ['AUDIO'],
+          'speechConfig': {
+            'voiceConfig': {
+              'prebuiltVoiceConfig': {'voiceName': _voiceName},
+            },
+          },
         },
         'systemInstruction': {
           'parts': [
@@ -223,14 +237,34 @@ class GeminiLiveClient {
     }
 
     final serverContent = json['serverContent'];
-    if (serverContent is Map && serverContent['turnComplete'] == true) {
-      onTurnComplete();
+    if (serverContent is Map) {
+      _playReplyAudio(serverContent['modelTurn']);
+      if (serverContent['interrupted'] == true) onInterrupted();
+      if (serverContent['turnComplete'] == true) onTurnComplete();
     }
 
     // Server will drop this connection soon; reconnect with the resumption handle.
     if (json['goAway'] != null) {
       _log('goAway received');
       _onEnd(generation, null);
+    }
+  }
+
+  /// Sends each audio part of a reply to [onAudio].
+  void _playReplyAudio(dynamic modelTurn) {
+    final parts = modelTurn is Map ? modelTurn['parts'] : null;
+    if (parts is! List) return;
+    for (final part in parts) {
+      final inline = part is Map ? part['inlineData'] : null;
+      if (inline is! Map) continue;
+      final mimeType = inline['mimeType'];
+      final data = inline['data'];
+      if (mimeType is! String || !mimeType.startsWith('audio/pcm') || data is! String) continue;
+      try {
+        onAudio(base64Decode(data));
+      } on FormatException catch (e) {
+        _log('bad reply audio: $e');
+      }
     }
   }
 
