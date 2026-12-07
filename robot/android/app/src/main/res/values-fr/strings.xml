@@ -152,6 +152,88 @@
     <string name="tile_robot_info">Infos robot</string>
     <string name="tile_autopilot">Autopilote</string>
     <string name="tile_object_nav">Suivi d\'objet</string>
+    <string name="tile_line_follower">Suiveur de ligne</string>
+    <string name="line_follower_opencv_ready">OpenCV %1$s prêt</string>
+    <string name="line_follower_opencv_failed">Impossible de charger OpenCV</string>
+    <string name="line_follower_not_calibrated">Non calibré, couleur prédéfinie utilisée</string>
+    <string name="line_follower_calibrate_hint">Touchez le milieu de la ligne dans la vue caméra</string>
+    <string name="line_follower_tap_on_picture">Touchez à l\'intérieur de l\'image de la caméra</string>
+    <string name="line_follower_sample_failed">Impossible de lire la ligne ici. Touchez le milieu de la ligne.</string>
+    <string name="line_follower_calibration_failed">La ligne et le sol se ressemblent trop (%1$.0f). Essayez un meilleur éclairage ou une autre couleur de ligne.</string>
+    <string name="line_follower_calibrated">Calibré : %1$s</string>
+    <string name="line_follower_calibrated_unsaved">Calibré (pas encore enregistré) : %1$s</string>
+    <string name="line_follower_detection">Détection</string>
+    <string name="line_follower_line_colour">Couleur de ligne</string>
+    <string name="line_follower_camera_view">Caméra</string>
+    <string name="line_follower_tilt">Inclinaison</string>
+    <string name="line_follower_calibrate">Calibrer</string>
+    <string name="line_follower_save">Enregistrer</string>
+    <string name="line_follower_saved">Réglages enregistrés</string>
+    <string name="line_follower_show_mask">Afficher le masque</string>
+    <string name="line_follower_sensitivity">Sensibilité : %1$d</string>
+    <string name="line_follower_min_area">Surface min. de ligne : %1$d px</string>
+    <string name="line_follower_manual_range">Plage de couleur manuelle</string>
+    <string name="line_follower_start">Démarrer</string>
+    <string name="line_follower_pause">Pause</string>
+    <string name="line_follower_stop">Arrêter</string>
+    <string name="line_follower_speed">Vitesse : %1$d%%</string>
+    <string name="line_follower_steering">Direction : %1$.1fx</string>
+    <string name="line_follower_advanced">Réglages avancés</string>
+    <string name="line_follower_steering_mode">Direction</string>
+    <string name="line_follower_reset_defaults">Valeurs par défaut</string>
+    <string name="line_follower_angle_weight">Poids de l\'angle : %1$.2f</string>
+    <string name="line_follower_position_weight">Poids de la position : %1$.2f</string>
+    <string name="line_follower_damping">Amortissement (D) : %1$.2f</string>
+    <string name="line_follower_max_correction">Correction max. : %1$.2f</string>
+    <string name="line_follower_min_speed">Vitesse min. de roue : %1$.2f</string>
+    <string name="line_follower_max_speed">Vitesse max. de roue : %1$.2f</string>
+    <string name="line_follower_max_fps">Cadence max. de traitement : %1$d fps</string>
+    <string name="line_follower_roi_bottom">Zone basse : %1$d%%</string>
+    <string name="line_follower_roi_middle">Zone du milieu : %1$d%%</string>
+    <string name="line_follower_roi_top">Zone haute : %1$d%%</string>
+    <string name="line_follower_roi_height">Hauteur de zone : %1$d%%</string>
+    <string name="line_follower_connect_first">Connectez d\'abord le robot (USB ou Bluetooth)</string>
+    <string name="line_follower_robot_connected">Robot connecté</string>
+    <string name="line_follower_robot_not_connected">Robot non connecté</string>
+    <string name="line_follower_camera_not_ready">Attendez l\'image de la caméra</string>
+    <string name="line_follower_finish_calibration">Terminez d\'abord le calibrage</string>
+    <string name="line_follower_state_idle">En attente de la caméra</string>
+    <string name="line_follower_state_calibrating">Calibrage</string>
+    <string name="line_follower_state_ready">Prêt</string>
+    <string name="line_follower_state_tracking">Suit la ligne</string>
+    <string name="line_follower_state_line_lost">Ligne perdue</string>
+    <string name="line_follower_state_recovering">Ligne retrouvée</string>
+    <string name="line_follower_state_stopped">Arrêté</string>
+    <string name="line_follower_state_error">Erreur</string>
+    <string name="line_follower_reason_user">Arrêté par l\'utilisateur</string>
+    <string name="line_follower_reason_paused">En pause</string>
+    <string name="line_follower_reason_line_ended">Fin de la ligne</string>
+    <string name="line_follower_reason_camera">La caméra n\'envoie plus d\'images</string>
+    <string name="line_follower_reason_connection">Connexion au robot perdue</string>
+    <string name="line_follower_reason_low_fps">Téléphone trop lent (moins de 5 fps)</string>
+    <string name="line_follower_reason_manual">La conduite manuelle a pris le relais</string>
+    <string name="line_follower_reason_error">Une erreur est survenue</string>
+    <string-array name="line_follower_steering_modes">
+        <item>Simple (angle + position)</item>
+        <item>PID</item>
+    </string-array>
+    <string-array name="line_follower_modes">
+        <item>Couleur</item>
+        <item>Contraste</item>
+    </string-array>
+    <string-array name="line_follower_colours">
+        <item>Noir</item>
+        <item>Blanc</item>
+        <item>Rouge</item>
+        <item>Vert</item>
+        <item>Bleu</item>
+        <item>Jaune</item>
+        <item>Personnalisée</item>
+    </string-array>
+    <string-array name="line_follower_camera_views">
+        <item>Inclinée vers l\'avant</item>
+        <item>Vers le bas</item>
+    </string-array>
     <string name="tile_point_goal_navigation">Navigation ciblée</string>
     <string name="tile_model_management">Gestion des modèles</string>
     <string name="tile_default_mode">Par défaut</string>

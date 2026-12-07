@@ -152,6 +152,88 @@
     <string name="tile_robot_info">रोबोट जानकारी</string>
     <string name="tile_autopilot">ऑटोपायलट</string>
     <string name="tile_object_nav">ऑब्जेक्ट ट्रैकिंग</string>
+    <string name="tile_line_follower">लाइन फॉलोअर</string>
+    <string name="line_follower_opencv_ready">OpenCV %1$s तैयार है</string>
+    <string name="line_follower_opencv_failed">OpenCV लोड नहीं हो सका</string>
+    <string name="line_follower_not_calibrated">कैलिब्रेट नहीं है, रंग प्रीसेट उपयोग हो रहा है</string>
+    <string name="line_follower_calibrate_hint">कैमरा व्यू में लाइन के बीच पर टैप करें</string>
+    <string name="line_follower_tap_on_picture">कैमरा चित्र के अंदर टैप करें</string>
+    <string name="line_follower_sample_failed">वहाँ लाइन पढ़ी नहीं जा सकी। लाइन के बीच पर टैप करें।</string>
+    <string name="line_follower_calibration_failed">लाइन और फ़र्श बहुत मिलते-जुलते हैं (%1$.0f)। बेहतर रोशनी या दूसरा लाइन रंग आज़माएँ।</string>
+    <string name="line_follower_calibrated">कैलिब्रेट हुआ: %1$s</string>
+    <string name="line_follower_calibrated_unsaved">कैलिब्रेट हुआ (अभी सेव नहीं): %1$s</string>
+    <string name="line_follower_detection">पहचान</string>
+    <string name="line_follower_line_colour">लाइन का रंग</string>
+    <string name="line_follower_camera_view">कैमरा</string>
+    <string name="line_follower_tilt">झुकाव</string>
+    <string name="line_follower_calibrate">कैलिब्रेट करें</string>
+    <string name="line_follower_save">सेव करें</string>
+    <string name="line_follower_saved">सेटिंग्स सेव हुईं</string>
+    <string name="line_follower_show_mask">मास्क दिखाएँ</string>
+    <string name="line_follower_sensitivity">संवेदनशीलता: %1$d</string>
+    <string name="line_follower_min_area">न्यूनतम लाइन क्षेत्र: %1$d px</string>
+    <string name="line_follower_manual_range">मैन्युअल रंग सीमा</string>
+    <string name="line_follower_start">शुरू करें</string>
+    <string name="line_follower_pause">रोकें (पॉज़)</string>
+    <string name="line_follower_stop">बंद करें</string>
+    <string name="line_follower_speed">गति: %1$d%%</string>
+    <string name="line_follower_steering">स्टीयरिंग: %1$.1fx</string>
+    <string name="line_follower_advanced">उन्नत सेटिंग्स</string>
+    <string name="line_follower_steering_mode">स्टीयरिंग</string>
+    <string name="line_follower_reset_defaults">डिफ़ॉल्ट पर लौटाएँ</string>
+    <string name="line_follower_angle_weight">कोण भार: %1$.2f</string>
+    <string name="line_follower_position_weight">स्थिति भार: %1$.2f</string>
+    <string name="line_follower_damping">डैम्पिंग (D): %1$.2f</string>
+    <string name="line_follower_max_correction">अधिकतम सुधार: %1$.2f</string>
+    <string name="line_follower_min_speed">न्यूनतम पहिया गति: %1$.2f</string>
+    <string name="line_follower_max_speed">अधिकतम पहिया गति: %1$.2f</string>
+    <string name="line_follower_max_fps">अधिकतम प्रोसेसिंग दर: %1$d fps</string>
+    <string name="line_follower_roi_bottom">निचला क्षेत्र: %1$d%%</string>
+    <string name="line_follower_roi_middle">मध्य क्षेत्र: %1$d%%</string>
+    <string name="line_follower_roi_top">ऊपरी क्षेत्र: %1$d%%</string>
+    <string name="line_follower_roi_height">क्षेत्र की ऊँचाई: %1$d%%</string>
+    <string name="line_follower_connect_first">पहले रोबोट कनेक्ट करें (USB या Bluetooth)</string>
+    <string name="line_follower_robot_connected">रोबोट कनेक्ट है</string>
+    <string name="line_follower_robot_not_connected">रोबोट कनेक्ट नहीं है</string>
+    <string name="line_follower_camera_not_ready">कैमरा चित्र का इंतज़ार करें</string>
+    <string name="line_follower_finish_calibration">पहले कैलिब्रेशन पूरा करें</string>
+    <string name="line_follower_state_idle">कैमरे का इंतज़ार</string>
+    <string name="line_follower_state_calibrating">कैलिब्रेट हो रहा है</string>
+    <string name="line_follower_state_ready">तैयार</string>
+    <string name="line_follower_state_tracking">लाइन का पीछा कर रहा है</string>
+    <string name="line_follower_state_line_lost">लाइन खो गई</string>
+    <string name="line_follower_state_recovering">लाइन फिर मिल गई</string>
+    <string name="line_follower_state_stopped">रुका हुआ</string>
+    <string name="line_follower_state_error">त्रुटि</string>
+    <string name="line_follower_reason_user">उपयोगकर्ता ने रोका</string>
+    <string name="line_follower_reason_paused">रुका हुआ (पॉज़)</string>
+    <string name="line_follower_reason_line_ended">लाइन खत्म</string>
+    <string name="line_follower_reason_camera">कैमरा चित्र नहीं भेज रहा</string>
+    <string name="line_follower_reason_connection">रोबोट से कनेक्शन टूट गया</string>
+    <string name="line_follower_reason_low_fps">फ़ोन बहुत धीमा है (5 fps से कम)</string>
+    <string name="line_follower_reason_manual">मैन्युअल ड्राइव ने नियंत्रण लिया</string>
+    <string name="line_follower_reason_error">कुछ गलत हो गया</string>
+    <string-array name="line_follower_steering_modes">
+        <item>सरल (कोण + स्थिति)</item>
+        <item>PID</item>
+    </string-array>
+    <string-array name="line_follower_modes">
+        <item>रंग</item>
+        <item>कंट्रास्ट</item>
+    </string-array>
+    <string-array name="line_follower_colours">
+        <item>काला</item>
+        <item>सफ़ेद</item>
+        <item>लाल</item>
+        <item>हरा</item>
+        <item>नीला</item>
+        <item>पीला</item>
+        <item>कस्टम</item>
+    </string-array>
+    <string-array name="line_follower_camera_views">
+        <item>आगे झुका हुआ</item>
+        <item>नीचे देखता हुआ</item>
+    </string-array>
     <string name="tile_point_goal_navigation">लक्ष्य नेविगेशन</string>
     <string name="tile_model_management">मॉडल प्रबंधन</string>
     <string name="tile_default_mode">डिफ़ॉल्ट</string>

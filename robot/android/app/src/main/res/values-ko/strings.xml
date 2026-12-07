@@ -152,6 +152,88 @@
     <string name="tile_robot_info">로봇 정보</string>
     <string name="tile_autopilot">자율주행</string>
     <string name="tile_object_nav">객체 추적</string>
+    <string name="tile_line_follower">라인 추종</string>
+    <string name="line_follower_opencv_ready">OpenCV %1$s 준비됨</string>
+    <string name="line_follower_opencv_failed">OpenCV를 불러올 수 없습니다</string>
+    <string name="line_follower_not_calibrated">보정되지 않음, 색상 프리셋 사용 중</string>
+    <string name="line_follower_calibrate_hint">카메라 화면에서 선의 가운데를 탭하세요</string>
+    <string name="line_follower_tap_on_picture">카메라 화면 안을 탭하세요</string>
+    <string name="line_follower_sample_failed">그 위치에서 선을 읽을 수 없습니다. 선의 가운데를 탭하세요.</string>
+    <string name="line_follower_calibration_failed">선과 바닥이 너무 비슷합니다 (%1$.0f). 더 밝은 조명이나 다른 선 색상을 사용해 보세요.</string>
+    <string name="line_follower_calibrated">보정됨: %1$s</string>
+    <string name="line_follower_calibrated_unsaved">보정됨 (아직 저장 안 됨): %1$s</string>
+    <string name="line_follower_detection">인식 방식</string>
+    <string name="line_follower_line_colour">선 색상</string>
+    <string name="line_follower_camera_view">카메라</string>
+    <string name="line_follower_tilt">기울기</string>
+    <string name="line_follower_calibrate">보정</string>
+    <string name="line_follower_save">저장</string>
+    <string name="line_follower_saved">설정이 저장되었습니다</string>
+    <string name="line_follower_show_mask">마스크 보기</string>
+    <string name="line_follower_sensitivity">민감도: %1$d</string>
+    <string name="line_follower_min_area">최소 선 면적: %1$d px</string>
+    <string name="line_follower_manual_range">수동 색상 범위</string>
+    <string name="line_follower_start">시작</string>
+    <string name="line_follower_pause">일시정지</string>
+    <string name="line_follower_stop">정지</string>
+    <string name="line_follower_speed">속도: %1$d%%</string>
+    <string name="line_follower_steering">조향: %1$.1fx</string>
+    <string name="line_follower_advanced">고급 설정</string>
+    <string name="line_follower_steering_mode">조향</string>
+    <string name="line_follower_reset_defaults">기본값으로 재설정</string>
+    <string name="line_follower_angle_weight">각도 가중치: %1$.2f</string>
+    <string name="line_follower_position_weight">위치 가중치: %1$.2f</string>
+    <string name="line_follower_damping">감쇠 (D): %1$.2f</string>
+    <string name="line_follower_max_correction">최대 보정: %1$.2f</string>
+    <string name="line_follower_min_speed">최소 바퀴 속도: %1$.2f</string>
+    <string name="line_follower_max_speed">최대 바퀴 속도: %1$.2f</string>
+    <string name="line_follower_max_fps">최대 처리 속도: %1$d fps</string>
+    <string name="line_follower_roi_bottom">아래 영역: %1$d%%</string>
+    <string name="line_follower_roi_middle">가운데 영역: %1$d%%</string>
+    <string name="line_follower_roi_top">위 영역: %1$d%%</string>
+    <string name="line_follower_roi_height">영역 높이: %1$d%%</string>
+    <string name="line_follower_connect_first">먼저 로봇을 연결하세요 (USB 또는 Bluetooth)</string>
+    <string name="line_follower_robot_connected">로봇 연결됨</string>
+    <string name="line_follower_robot_not_connected">로봇 연결 안 됨</string>
+    <string name="line_follower_camera_not_ready">카메라 화면을 기다리세요</string>
+    <string name="line_follower_finish_calibration">먼저 보정을 마치세요</string>
+    <string name="line_follower_state_idle">카메라 대기 중</string>
+    <string name="line_follower_state_calibrating">보정 중</string>
+    <string name="line_follower_state_ready">준비됨</string>
+    <string name="line_follower_state_tracking">선을 따라가는 중</string>
+    <string name="line_follower_state_line_lost">선을 놓침</string>
+    <string name="line_follower_state_recovering">선을 다시 찾음</string>
+    <string name="line_follower_state_stopped">정지됨</string>
+    <string name="line_follower_state_error">오류</string>
+    <string name="line_follower_reason_user">사용자가 정지함</string>
+    <string name="line_follower_reason_paused">일시정지됨</string>
+    <string name="line_follower_reason_line_ended">선이 끝남</string>
+    <string name="line_follower_reason_camera">카메라가 영상을 보내지 않음</string>
+    <string name="line_follower_reason_connection">로봇 연결이 끊어짐</string>
+    <string name="line_follower_reason_low_fps">휴대폰이 너무 느림 (5 fps 미만)</string>
+    <string name="line_follower_reason_manual">수동 조종으로 전환됨</string>
+    <string name="line_follower_reason_error">문제가 발생했습니다</string>
+    <string-array name="line_follower_steering_modes">
+        <item>단순 (각도 + 위치)</item>
+        <item>PID</item>
+    </string-array>
+    <string-array name="line_follower_modes">
+        <item>색상</item>
+        <item>대비</item>
+    </string-array>
+    <string-array name="line_follower_colours">
+        <item>검정</item>
+        <item>흰색</item>
+        <item>빨강</item>
+        <item>초록</item>
+        <item>파랑</item>
+        <item>노랑</item>
+        <item>사용자 지정</item>
+    </string-array>
+    <string-array name="line_follower_camera_views">
+        <item>앞으로 기울임</item>
+        <item>아래를 향함</item>
+    </string-array>
     <string name="tile_point_goal_navigation">목표 내비게이션</string>
     <string name="tile_model_management">모델 관리</string>
     <string name="tile_default_mode">기본값</string>
