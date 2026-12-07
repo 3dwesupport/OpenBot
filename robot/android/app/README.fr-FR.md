@@ -166,6 +166,12 @@ Notez que ce fragment nécessite ARCore et la permission de la caméra. Si votre
 <img src="../../../docs/images/screen_point_goal_nav.gif" alt="Texte alternatif" width="50%" />
 </p>
 
+### Suiveur de Ligne
+
+Suit une ligne au sol avec la caméra du téléphone (OpenCV) ; aucun modèle d'IA n'est nécessaire. Fixe le téléphone vers l'avant et un peu vers le bas, ou droit vers le bas, et choisis la `Caméra` et l'`Inclinaison` correspondantes. Choisis la couleur de la ligne (noir, blanc, rouge, vert, bleu, jaune) ou appuie sur `Calibrer` puis touche la ligne dans l'image de la caméra pour apprendre sa couleur. Le mode `Contraste` trouve toute ligne plus sombre ou plus claire que le sol. Pose le robot sur la ligne et appuie sur `Démarrer`. Le robot suit la ligne et s'arrête seul quand la ligne se termine, quand la caméra se bloque, quand la fréquence d'images est trop basse ou quand la connexion au robot est perdue. `Pause` et `Arrêter` l'arrêtent à tout moment, et conduire avec l'application manette prend le contrôle. Le robot ralentit seul dans les virages serrés et quand le téléphone est lent. `Réglages avancés` contient les réglages de direction.
+
+Une piste de test imprimable (feuilles A4 avec une ligne de 20 mm) se trouve dans [docs/line_follower](../../../docs/line_follower/line_follower_track.pdf).
+
 ### Gestion des Modèles
 
 Tous les modèles sont quantifiés pour de meilleures performances sur les appareils embarqués. Veuillez vous référer à la section ci-dessous pour une brève description des modèles disponibles et des résultats des benchmarks. La [moyenne de précision moyenne (mAP)](https://kharshit.github.io/blog/2019/09/20/evaluation-metrics-for-object-detection-and-segmentation) est calculée sur l'ensemble de validation du [COCO Detection 2017](https://cocodataset.org/#detection-2017). Chaque modèle est exécuté pendant environ 1 minute ; le temps d'inférence est moyenné sur les 100 dernières images et rapporté en images par seconde (fps). Notez que les modèles avec une résolution d'entrée plus grande peuvent être meilleurs pour les petits objets malgré une mAP plus faible.

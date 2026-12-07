@@ -166,6 +166,12 @@ Ten en cuenta que este fragmento requiere ARCore y permiso de cámara. Si tu dis
 <img src="../../../docs/images/screen_point_goal_nav.gif" alt="Texto alternativo" width="50%" />
 </p>
 
+### Seguidor de Línea
+
+Sigue una línea en el suelo con la cámara del teléfono (OpenCV); no necesita un modelo de IA. Monta el teléfono mirando hacia delante y un poco hacia abajo, o recto hacia abajo, y elige la `Cámara` y la `Inclinación` correspondientes. Elige el color de la línea (negro, blanco, rojo, verde, azul, amarillo) o pulsa `Calibrar` y luego toca la línea en la imagen de la cámara para aprender su color. El modo `Contraste` encuentra cualquier línea más oscura o más clara que el suelo. Pon el robot sobre la línea y pulsa `Iniciar`. El robot sigue la línea y se detiene solo cuando la línea termina, la cámara se bloquea, la tasa de fotogramas es muy baja o se pierde la conexión con el robot. `Pausa` y `Detener` lo paran en cualquier momento, y conducir con la app de control toma el mando. El robot va más despacio solo en curvas cerradas y cuando el teléfono es lento. `Ajustes avanzados` contiene los ajustes de dirección.
+
+Una pista de prueba imprimible (hojas A4 con una línea de 20 mm) está en [docs/line_follower](../../../docs/line_follower/line_follower_track.pdf).
+
 ### Gestión de Modelos
 
 Todos los modelos están cuantizados para un mejor rendimiento en dispositivos integrados. Consulta la sección a continuación para una breve descripción de los modelos disponibles y los resultados de referencia. La [precisión media promedio (mAP)](https://kharshit.github.io/blog/2019/09/20/evaluation-metrics-for-object-detection-and-segmentation) se calcula en el conjunto de validación del conjunto de datos [COCO Detection 2017](https://cocodataset.org/#detection-2017). Cada modelo se ejecuta durante aproximadamente 1 minuto; el tiempo de inferencia se promedia en los últimos 100 fotogramas y se informa en fotogramas por segundo (fps). Ten en cuenta que los modelos con mayor resolución de entrada pueden ser mejores para objetos más pequeños a pesar de un mAP más bajo.

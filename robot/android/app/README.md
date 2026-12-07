@@ -167,6 +167,12 @@ Note that this fragment requires ARCore and camera permission. If your device do
 <img src="../../../docs/images/screen_point_goal_nav.gif" alt="Alt text" width="50%" />
 </p>
 
+### Line Follower
+
+Follows a line on the floor with the phone camera (OpenCV); no AI model is needed. Mount the phone looking forward and a little down, or straight down, and pick the matching `Camera` and `Tilt`. Choose the line colour (black, white, red, green, blue, yellow) or tap `Calibrate` and then tap the line in the camera view to learn its colour. `Contrast` mode finds any line that is darker or lighter than the floor. Put the robot on the line and press `Start`. The robot follows the line and stops by itself when the line ends, when the camera stalls, when the frame rate is too low or when the robot connection is lost. `Pause` and `Stop` stop it at any time, and driving with the controller app takes over. The robot slows down on its own on sharp curves and when the phone is slow. `Advanced settings` holds the steering settings (angle and position weight, damping or PID gains, speed limits, max fps and the three detection zones).
+
+A printable test track (A4 tiles with a 20 mm line) is in [docs/line_follower](../../../docs/line_follower/line_follower_track.pdf).
+
 ### Model Management
 
 All models are quantized for better performance on embedded devices. Please refer to section below for a short description of the available models and benchmarking results. The [mean Average Precision (mAP)](https://kharshit.github.io/blog/2019/09/20/evaluation-metrics-for-object-detection-and-segmentation) is computed on the validation set of the [COCO Detection 2017](https://cocodataset.org/#detection-2017) dataset. Each model is run for about 1 minute; the inference time is averaged across the last 100 frames and reported in frames per second (fps). Note that models with larger input resolution might be better for smaller objects despite lower mAP.

@@ -166,6 +166,12 @@ Beachten Sie, dass dieses Fragment ARCore und Kameraberechtigung erfordert. Wenn
 <img src="../../../docs/images/screen_point_goal_nav.gif" alt="Alt-Text" width="50%" />
 </p>
 
+### Linienfolger
+
+Folgt einer Linie auf dem Boden mit der Handykamera (OpenCV); kein KI-Modell nötig. Montiere das Handy nach vorne und etwas nach unten oder gerade nach unten blickend und wähle die passende `Kamera` und `Neigung`. Wähle die Linienfarbe (Schwarz, Weiß, Rot, Grün, Blau, Gelb) oder tippe auf `Kalibrieren` und dann im Kamerabild auf die Linie, um ihre Farbe zu lernen. Der Modus `Kontrast` findet jede Linie, die dunkler oder heller als der Boden ist. Stelle den Roboter auf die Linie und drücke `Start`. Der Roboter folgt der Linie und hält selbst an, wenn die Linie endet, die Kamera hängt, die Bildrate zu niedrig ist oder die Verbindung zum Roboter verloren geht. `Pause` und `Stopp` halten ihn jederzeit an, und Fahren mit der Controller-App übernimmt die Steuerung. In engen Kurven und bei langsamem Handy fährt der Roboter von selbst langsamer. Unter `Erweiterte Einstellungen` liegen die Lenkeinstellungen.
+
+Eine druckbare Teststrecke (A4-Kacheln mit 20 mm Linie) liegt in [docs/line_follower](../../../docs/line_follower/line_follower_track.pdf).
+
 ### Modellverwaltung
 
 Alle Modelle sind quantisiert, um eine bessere Leistung auf eingebetteten Geräten zu erzielen. Bitte beziehen Sie sich auf den untenstehenden Abschnitt für eine kurze Beschreibung der verfügbaren Modelle und Benchmark-Ergebnisse. Die [mean Average Precision (mAP)](https://kharshit.github.io/blog/2019/09/20/evaluation-metrics-for-object-detection-and-segmentation) wird auf dem Validierungssatz des [COCO Detection 2017](https://cocodataset.org/#detection-2017) Datensatzes berechnet. Jedes Modell wird etwa 1 Minute lang ausgeführt; die Inferenzzeit wird über die letzten 100 Frames gemittelt und in Frames pro Sekunde (fps) angegeben. Beachten Sie, dass Modelle mit höherer Eingangsauflösung trotz niedrigerer mAP besser für kleinere Objekte geeignet sein könnten.
