@@ -1,22 +1,23 @@
 package org.openbot.app.robot.lineFollower;
 
-/** Line Follower states; motors may only move in TRACKING and RECOVERING. */
+/** Line Follower states; motors may only move while running (see isRunning). */
 public enum LineFollowerState {
   IDLE,
   CALIBRATING,
   READY,
   TRACKING,
   LINE_LOST,
+  PIVOTING,
   RECOVERING,
   STOPPED,
   ERROR;
 
   public boolean isRunning() {
-    return this == TRACKING || this == LINE_LOST || this == RECOVERING;
+    return this == TRACKING || this == LINE_LOST || this == PIVOTING || this == RECOVERING;
   }
 
   public boolean mayDrive() {
-    return this == TRACKING || this == RECOVERING;
+    return isRunning();
   }
 
   /** Why the robot stopped. */

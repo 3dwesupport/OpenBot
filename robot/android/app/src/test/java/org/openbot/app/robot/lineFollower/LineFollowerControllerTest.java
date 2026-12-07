@@ -24,6 +24,11 @@ public class LineFollowerControllerTest {
         true, new boolean[] {true, true, true}, new float[3], new float[3], 0, 0, 0, 1, t);
   }
 
+  private static LineTrackingResult seenRight(long t) {
+    return new LineTrackingResult(
+        true, new boolean[] {true, true, true}, new float[3], new float[3], 80, 60, 0, 1, t);
+  }
+
   private static LineTrackingResult lost(long t) {
     return new LineTrackingResult(
         false, new boolean[3], new float[3], new float[3], 0, 0, Double.NaN, 0, t);
@@ -61,12 +66,123 @@ public class LineFollowerControllerTest {
     assertEquals(LineFollowerState.TRACKING, controller.getState());
   }
 
+  private static LineTrackingResult seenLeft(long t) {
+    return new LineTrackingResult(
+        true, new boolean[] {true, true, true}, new float[3], new float[3], -80, -60, 0, 1, t);
+  }
+
+  private static LineTrackingResult weak(long t) {
+    return new LineTrackingResult(
+        true, new boolean[] {false, false, true}, new float[3], new float[3], 80, 0, 0, 0.2, t);
+  }
+
+  // Turning right (left wheel faster), then the line is gone.
+  private void pivotRight() {
+    startRunning();
+    Control last = controller.onFrame(seenRight(0), 1, 0);
+    assertTrue(last.getLeft() > last.getRight());
+    assertTrue(isStop(controller.onFrame(lost(50), 1, 50)));
+    assertEquals(LineFollowerState.PIVOTING, controller.getState());
+  }
+
   @Test
-  public void lineLost_stopsMotorsAtOnce() {
+  public void lineLost_stopsThenSpinsRight() {
+    pivotRight();
+    assertTrue(isStop(controller.onFrame(lost(100), 1, 100)));
+    long turnAt = 50 + LineFollowerController.PIVOT_STOP_MS;
+    Control c = controller.onFrame(lost(turnAt), 1, turnAt);
+    assertEquals(1f, c.getLeft(), 1e-6);
+    assertEquals(-LineSteering.SPIN_REVERSE_SHARE, c.getRight(), 1e-6);
+  }
+
+  @Test
+  public void lineLost_whileTurningLeft_spinsLeft() {
+    startRunning();
+    controller.onFrame(seenLeft(0), 1, 0);
+    controller.onFrame(lost(50), 1, 50);
+    long turnAt = 50 + LineFollowerController.PIVOT_STOP_MS;
+    Control c = controller.onFrame(lost(turnAt), 1, turnAt);
+    assertEquals(-LineSteering.SPIN_REVERSE_SHARE, c.getLeft(), 1e-6);
+    assertEquals(1f, c.getRight(), 1e-6);
+  }
+
+  @Test
+  public void lowMeanConfidence_alsoStartsTheTurn() {
+    startRunning();
+    controller.onFrame(seenRight(0), 1, 0);
+    // Mean 0.6, 0.4, 0.3, 0.25: the turn starts once it is below 0.3.
+    controller.onFrame(weak(50), 1, 50);
+    controller.onFrame(weak(100), 1, 100);
+    controller.onFrame(weak(150), 1, 150);
+    assertEquals(LineFollowerState.TRACKING, controller.getState());
+    controller.onFrame(weak(200), 1, 200);
+    assertEquals(LineFollowerState.PIVOTING, controller.getState());
+  }
+
+  @Test
+  public void pivot_endsWhenMeanConfidenceIsBack() {
+    pivotRight();
+    controller.onFrame(lost(100), 1, 100);
+    // Mean 0.625: still below the exit level.
+    controller.onFrame(seen(150), 1, 150);
+    assertEquals(LineFollowerState.PIVOTING, controller.getState());
+    Control c = controller.onFrame(seen(200), 1, 200);
+    assertEquals(LineFollowerState.RECOVERING, controller.getState());
+    assertTrue(c.getLeft() > 0 && c.getRight() > 0);
+  }
+
+  @Test
+  public void pivot_endsLineAfterTimeout() {
+    pivotRight();
+    controller.onFrame(lost(1000), 1, 1000);
+    assertEquals(LineFollowerState.PIVOTING, controller.getState());
+    long end = 50 + LineFollowerController.PIVOT_TIMEOUT_MS;
+    assertTrue(isStop(controller.onFrame(lost(end), 1, end)));
+    assertEquals(StopReason.LINE_ENDED, controller.getStopReason());
+  }
+
+  @Test
+  public void watchdog_endsLineWhilePivoting() {
+    pivotRight();
+    long now = 50 + LineFollowerController.PIVOT_TIMEOUT_MS;
+    assertTrue(controller.check(now, now, true));
+    assertEquals(StopReason.LINE_ENDED, controller.getStopReason());
+  }
+
+  @Test
+  public void lineLostWhileGoingStraight_creepsInsteadOfTurning() {
     startRunning();
     controller.onFrame(seen(0), 1, 0);
-    assertTrue(isStop(controller.onFrame(lost(50), 1, 50)));
+    controller.onFrame(lost(50), 1, 50);
+    controller.onFrame(lost(100), 1, 100);
+    Control c = controller.onFrame(lost(150), 1, 150);
     assertEquals(LineFollowerState.LINE_LOST, controller.getState());
+    assertEquals(c.getLeft(), c.getRight(), 1e-6);
+  }
+
+  @Test
+  public void lineLostOnStraight_creepsForward() {
+    startRunning();
+    controller.onFrame(seen(0), 1, 0);
+    Control c = controller.onFrame(lost(50), 1, 50);
+    assertEquals(LineSteering.SEARCH_SPEED, c.getLeft(), 1e-6);
+    assertEquals(LineSteering.SEARCH_SPEED, c.getRight(), 1e-6);
+  }
+
+  @Test
+  public void lineNeverSeen_staysStill() {
+    startRunning();
+    assertTrue(isStop(controller.onFrame(lost(0), 1, 0)));
+    assertEquals(LineFollowerState.LINE_LOST, controller.getState());
+  }
+
+  @Test
+  public void restart_forgetsLastSide() {
+    startRunning();
+    controller.onFrame(seenRight(0), 1, 0);
+    controller.stop(StopReason.USER);
+    assertTrue(controller.start());
+    assertTrue(isStop(controller.onFrame(lost(50), 1, 50)));
   }
 
   @Test
@@ -148,7 +264,8 @@ public class LineFollowerControllerTest {
   @Test
   public void stateFlags() {
     assertTrue(LineFollowerState.LINE_LOST.isRunning());
-    assertFalse(LineFollowerState.LINE_LOST.mayDrive());
+    assertTrue(LineFollowerState.LINE_LOST.mayDrive());
+    assertTrue(LineFollowerState.PIVOTING.isRunning());
     assertTrue(LineFollowerState.RECOVERING.mayDrive());
     assertFalse(LineFollowerState.STOPPED.isRunning());
   }

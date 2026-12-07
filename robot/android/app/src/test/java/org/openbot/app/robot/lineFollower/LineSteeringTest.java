@@ -19,6 +19,10 @@ public class LineSteeringTest {
   }
 
   private static LineTrackingResult line(double positionPct, double angleDeg) {
+    return line(positionPct, angleDeg, 0);
+  }
+
+  private static LineTrackingResult line(double positionPct, double angleDeg, double curveDeg) {
     return new LineTrackingResult(
         true,
         new boolean[] {true, true, true},
@@ -26,7 +30,7 @@ public class LineSteeringTest {
         new float[3],
         positionPct,
         angleDeg,
-        0,
+        curveDeg,
         1,
         0);
   }
@@ -71,12 +75,65 @@ public class LineSteeringTest {
   }
 
   @Test
+  public void bendAhead_slowsDownBeforeTheAngleGrows() {
+    Control straight = steering.compute(line(0, 0), 1, 0);
+    steering.reset();
+    Control bendAhead = steering.compute(line(0, 0, 60), 1, 0);
+    // Full bend: 0.5 * (1 - 0.7) = 0.15.
+    assertEquals(0.5f, straight.getLeft(), 1e-6);
+    assertEquals(0.15f, bendAhead.getLeft(), 1e-6);
+  }
+
+  @Test
+  public void smallBend_doesNotSlowDown() {
+    Control c = steering.compute(line(0, 0, LineSteering.CURVE_START_DEG), 1, 0);
+    assertEquals(0.5f, c.getLeft(), 1e-6);
+  }
+
+  @Test
   public void turn_isLimitedByMaxCorrection() {
     s.maxCorrection = 0.2;
     Control c = steering.compute(line(100, 90), 1, 0);
-    // Base at 60+ degrees is 0.25; turn capped at 0.2.
-    assertEquals(0.45f, c.getLeft(), 1e-6);
-    assertEquals(0.05f, c.getRight(), 1e-6);
+    // Base 0.5 * 0.3 at full bend, halved at full turn = 0.075; turn capped at 0.2.
+    assertEquals(0.275f, c.getLeft(), 1e-6);
+    assertEquals(-0.125f, c.getRight(), 1e-6);
+  }
+
+  @Test
+  public void fullTurn_letsInnerWheelReverse() {
+    s.maxCorrection = 1;
+    s.minSpeed = 0;
+    Control c = steering.compute(line(100, 90), 1, 0);
+    assertEquals(-LineSteering.PIVOT_REVERSE, c.getRight(), 1e-6);
+    assertTrue(c.getLeft() > 0.9f);
+  }
+
+  @Test
+  public void search_creepsStraight() {
+    Control c = steering.search(0.5);
+    assertEquals(LineSteering.SEARCH_SPEED * 0.5, c.getLeft(), 1e-6);
+    assertEquals(c.getLeft(), c.getRight(), 1e-6);
+  }
+
+  @Test
+  public void pivot_spinsOnItsAxis() {
+    Control right = steering.pivot(1, 1);
+    assertEquals(1f, right.getLeft(), 1e-6);
+    assertEquals(-LineSteering.SPIN_REVERSE_SHARE, right.getRight(), 1e-6);
+    s.maxSpeed = 0.8;
+    Control left = steering.pivot(-1, 0.5);
+    assertEquals(-0.4 * LineSteering.SPIN_REVERSE_SHARE, left.getLeft(), 1e-6);
+    assertEquals(0.4f, left.getRight(), 1e-6);
+  }
+
+  @Test
+  public void lastError_isKeptAfterResetAndClearedOnRequest() {
+    assertTrue(Double.isNaN(steering.lastError()));
+    steering.compute(line(50, 0), 1, 0);
+    steering.reset();
+    assertEquals(0.15, steering.lastError(), 1e-9);
+    steering.clearLastError();
+    assertTrue(Double.isNaN(steering.lastError()));
   }
 
   @Test

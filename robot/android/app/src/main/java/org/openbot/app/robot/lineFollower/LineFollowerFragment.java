@@ -323,6 +323,8 @@ public class LineFollowerFragment extends CameraFragment {
         return R.string.line_follower_state_tracking;
       case LINE_LOST:
         return R.string.line_follower_state_line_lost;
+      case PIVOTING:
+        return R.string.line_follower_state_pivoting;
       case RECOVERING:
         return R.string.line_follower_state_recovering;
       case STOPPED:
@@ -361,6 +363,7 @@ public class LineFollowerFragment extends CameraFragment {
         return Color.argb(200, 46, 125, 50);
       case RECOVERING:
       case LINE_LOST:
+      case PIVOTING:
         return Color.argb(200, 239, 108, 0);
       case ERROR:
         return Color.argb(200, 198, 40, 40);
@@ -968,6 +971,8 @@ public class LineFollowerFragment extends CameraFragment {
       }
       Control command = controller.onFrame(result, scale, now);
       LineFollowerState after = controller.getState();
+      // Spinning moves the line far in the image; drop the old positions.
+      if (after == LineFollowerState.PIVOTING && before != after) resetTrackerRequested = true;
       if (after.isRunning()) {
         if (limiter.shouldSend(command.getLeft(), command.getRight(), now)) {
           vehicle.setControl(command);

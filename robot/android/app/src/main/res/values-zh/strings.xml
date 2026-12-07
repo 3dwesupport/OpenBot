@@ -202,6 +202,7 @@
     <string name="line_follower_state_ready">就绪</string>
     <string name="line_follower_state_tracking">正在循线</string>
     <string name="line_follower_state_line_lost">线条丢失</string>
+    <string name="line_follower_state_pivoting">正在原地转向寻找线条</string>
     <string name="line_follower_state_recovering">重新找到线条</string>
     <string name="line_follower_state_stopped">已停止</string>
     <string name="line_follower_state_error">错误</string>

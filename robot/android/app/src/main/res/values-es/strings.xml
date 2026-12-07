@@ -202,6 +202,7 @@
     <string name="line_follower_state_ready">Listo</string>
     <string name="line_follower_state_tracking">Siguiendo la línea</string>
     <string name="line_follower_state_line_lost">Línea perdida</string>
+    <string name="line_follower_state_pivoting">Girando para buscar la línea</string>
     <string name="line_follower_state_recovering">Línea encontrada de nuevo</string>
     <string name="line_follower_state_stopped">Detenido</string>
     <string name="line_follower_state_error">Error</string>

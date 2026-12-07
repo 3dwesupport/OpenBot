@@ -293,6 +293,7 @@
     <string name="line_follower_state_ready">Ready</string>
     <string name="line_follower_state_tracking">Following the line</string>
     <string name="line_follower_state_line_lost">Line lost</string>
+    <string name="line_follower_state_pivoting">Turning to find line</string>
     <string name="line_follower_state_recovering">Line found again</string>
     <string name="line_follower_state_stopped">Stopped</string>
     <string name="line_follower_state_error">Error</string>
