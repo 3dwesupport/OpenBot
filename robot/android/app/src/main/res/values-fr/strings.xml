@@ -171,27 +171,15 @@
     <string name="line_follower_saved">Réglages enregistrés</string>
     <string name="line_follower_show_mask">Afficher le masque</string>
     <string name="line_follower_sensitivity">Sensibilité : %1$d</string>
-    <string name="line_follower_min_area">Surface min. de ligne : %1$d px</string>
-    <string name="line_follower_manual_range">Plage de couleur manuelle</string>
     <string name="line_follower_start">Démarrer</string>
     <string name="line_follower_pause">Pause</string>
     <string name="line_follower_stop">Arrêter</string>
-    <string name="line_follower_speed">Vitesse : %1$d%%</string>
     <string name="line_follower_steering">Direction : %1$.1fx</string>
     <string name="line_follower_advanced">Réglages avancés</string>
-    <string name="line_follower_steering_mode">Direction</string>
     <string name="line_follower_reset_defaults">Valeurs par défaut</string>
-    <string name="line_follower_angle_weight">Poids de l\'angle : %1$.2f</string>
-    <string name="line_follower_position_weight">Poids de la position : %1$.2f</string>
     <string name="line_follower_damping">Amortissement (D) : %1$.2f</string>
     <string name="line_follower_max_correction">Correction max. : %1$.2f</string>
     <string name="line_follower_min_speed">Vitesse min. de roue : %1$.2f</string>
-    <string name="line_follower_max_speed">Vitesse max. de roue : %1$.2f</string>
-    <string name="line_follower_max_fps">Cadence max. de traitement : %1$d fps</string>
-    <string name="line_follower_roi_bottom">Zone basse : %1$d%%</string>
-    <string name="line_follower_roi_middle">Zone du milieu : %1$d%%</string>
-    <string name="line_follower_roi_top">Zone haute : %1$d%%</string>
-    <string name="line_follower_roi_height">Hauteur de zone : %1$d%%</string>
     <string name="line_follower_connect_first">Connectez d\'abord le robot (USB ou Bluetooth)</string>
     <string name="line_follower_robot_connected">Robot connecté</string>
     <string name="line_follower_robot_not_connected">Robot non connecté</string>
@@ -203,6 +191,7 @@
     <string name="line_follower_state_tracking">Suit la ligne</string>
     <string name="line_follower_state_line_lost">Ligne perdue</string>
     <string name="line_follower_state_pivoting">Rotation pour retrouver la ligne</string>
+    <string name="line_follower_state_corner">Virage au coin</string>
     <string name="line_follower_state_recovering">Ligne retrouvée</string>
     <string name="line_follower_state_stopped">Arrêté</string>
     <string name="line_follower_state_error">Erreur</string>
@@ -214,10 +203,6 @@
     <string name="line_follower_reason_low_fps">Téléphone trop lent (moins de 5 fps)</string>
     <string name="line_follower_reason_manual">La conduite manuelle a pris le relais</string>
     <string name="line_follower_reason_error">Une erreur est survenue</string>
-    <string-array name="line_follower_steering_modes">
-        <item>Simple (angle + position)</item>
-        <item>PID</item>
-    </string-array>
     <string-array name="line_follower_modes">
         <item>Couleur</item>
         <item>Contraste</item>

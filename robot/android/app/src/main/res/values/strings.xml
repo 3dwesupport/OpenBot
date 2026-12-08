@@ -262,27 +262,15 @@
     <string name="line_follower_saved">Settings saved</string>
     <string name="line_follower_show_mask">Show mask</string>
     <string name="line_follower_sensitivity">Sensitivity: %1$d</string>
-    <string name="line_follower_min_area">Min line area: %1$d px</string>
-    <string name="line_follower_manual_range">Manual colour range</string>
     <string name="line_follower_start">Start</string>
     <string name="line_follower_pause">Pause</string>
     <string name="line_follower_stop">Stop</string>
-    <string name="line_follower_speed">Speed: %1$d%%</string>
     <string name="line_follower_steering">Steering: %1$.1fx</string>
     <string name="line_follower_advanced">Advanced settings</string>
-    <string name="line_follower_steering_mode">Steering</string>
     <string name="line_follower_reset_defaults">Reset to defaults</string>
-    <string name="line_follower_angle_weight">Angle weight: %1$.2f</string>
-    <string name="line_follower_position_weight">Position weight: %1$.2f</string>
     <string name="line_follower_damping">Damping (D): %1$.2f</string>
     <string name="line_follower_max_correction">Max correction: %1$.2f</string>
     <string name="line_follower_min_speed">Min wheel speed: %1$.2f</string>
-    <string name="line_follower_max_speed">Max wheel speed: %1$.2f</string>
-    <string name="line_follower_max_fps">Max processing rate: %1$d fps</string>
-    <string name="line_follower_roi_bottom">Bottom region: %1$d%%</string>
-    <string name="line_follower_roi_middle">Middle region: %1$d%%</string>
-    <string name="line_follower_roi_top">Top region: %1$d%%</string>
-    <string name="line_follower_roi_height">Region height: %1$d%%</string>
     <string name="line_follower_connect_first">Connect the robot first (USB or Bluetooth)</string>
     <string name="line_follower_robot_connected">Robot connected</string>
     <string name="line_follower_robot_not_connected">Robot not connected</string>
@@ -294,6 +282,7 @@
     <string name="line_follower_state_tracking">Following the line</string>
     <string name="line_follower_state_line_lost">Line lost</string>
     <string name="line_follower_state_pivoting">Turning to find line</string>
+    <string name="line_follower_state_corner">Turning at corner</string>
     <string name="line_follower_state_recovering">Line found again</string>
     <string name="line_follower_state_stopped">Stopped</string>
     <string name="line_follower_state_error">Error</string>
@@ -305,10 +294,6 @@
     <string name="line_follower_reason_low_fps">Phone too slow (under 5 fps)</string>
     <string name="line_follower_reason_manual">Manual drive took over</string>
     <string name="line_follower_reason_error">Something went wrong</string>
-    <string-array name="line_follower_steering_modes">
-        <item>Simple (angle + position)</item>
-        <item>PID</item>
-    </string-array>
     <string-array name="line_follower_modes">
         <item>Colour</item>
         <item>Contrast</item>

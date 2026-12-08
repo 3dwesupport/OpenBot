@@ -18,13 +18,13 @@ public class LineDetector {
   /** Contour area must fill at least this share of its bounding box. */
   public static final double MIN_FILL = 0.15;
 
+  private static final Size BLUR_KERNEL = new Size(5, 5);
+  /** Odd neighbourhood size (pixels) for the local contrast threshold. */
+  private static final int CONTRAST_BLOCK_SIZE = 51;
+
   private DetectionMode mode = DetectionMode.COLOR;
   private HsvRange range = ColorPreset.BLACK.getRange();
   private boolean darkLine = true;
-  private int blurSize = 5;
-  private Size blurKernel = new Size(5, 5);
-  private int morphSize = 3;
-  private int contrastBlockSize = 51;
   private double contrastOffset = 12;
 
   // Buffers are reused every frame to avoid allocations.
@@ -36,7 +36,7 @@ public class LineDetector {
   private final Mat maskB = new Mat();
   private final Mat hierarchy = new Mat();
   private final List<MatOfPoint> contours = new ArrayList<>();
-  private Mat kernel;
+  private final Mat kernel = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, new Size(3, 3));
   private Scalar lowerA;
   private Scalar upperA;
   private Scalar lowerB;
@@ -44,15 +44,10 @@ public class LineDetector {
 
   public LineDetector() {
     updateBounds();
-    updateKernel();
   }
 
   public void setMode(DetectionMode mode) {
     this.mode = mode;
-  }
-
-  public DetectionMode getMode() {
-    return mode;
   }
 
   public void setRange(HsvRange range) {
@@ -60,26 +55,8 @@ public class LineDetector {
     updateBounds();
   }
 
-  public HsvRange getRange() {
-    return range;
-  }
-
   public void setDarkLine(boolean darkLine) {
     this.darkLine = darkLine;
-  }
-
-  public void setBlurSize(int blurSize) {
-    this.blurSize = toOdd(Math.max(1, blurSize));
-    this.blurKernel = new Size(this.blurSize, this.blurSize);
-  }
-
-  public void setMorphSize(int morphSize) {
-    this.morphSize = Math.max(1, morphSize);
-    updateKernel();
-  }
-
-  public void setContrastBlockSize(int blockSize) {
-    this.contrastBlockSize = toOdd(Math.max(3, blockSize));
   }
 
   /** How much darker (or brighter) than the nearby floor a pixel must be, 0-255. */
@@ -90,11 +67,7 @@ public class LineDetector {
   /** Returns the internal mask; valid until the next call or release(). */
   public Mat detect(Mat rgba) {
     Imgproc.cvtColor(rgba, rgb, Imgproc.COLOR_RGBA2RGB);
-    if (blurSize > 1) {
-      Imgproc.GaussianBlur(rgb, blurred, blurKernel, 0);
-    } else {
-      rgb.copyTo(blurred);
-    }
+    Imgproc.GaussianBlur(rgb, blurred, BLUR_KERNEL, 0);
     if (mode == DetectionMode.CONTRAST) contrastMask();
     else colorMask();
     Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, kernel);
@@ -128,7 +101,9 @@ public class LineDetector {
           Moments m = Imgproc.moments(contour);
           float cx = (float) (m.m00 > 0 ? m.m10 / m.m00 : box.x + box.width / 2.0);
           float cy = (float) (m.m00 > 0 ? m.m01 / m.m00 : box.y + box.height / 2.0) + top;
-          out.add(roi, cx, cy, (float) area, box.width);
+          // First contour point lies on the blob itself.
+          double[] seed = contour.get(0, 0);
+          out.add(roi, cx, cy, (float) area, box.width, (int) seed[0], (int) seed[1] + top);
         }
         contour.release();
       }
@@ -162,7 +137,7 @@ public class LineDetector {
     int type = darkLine ? Imgproc.THRESH_BINARY_INV : Imgproc.THRESH_BINARY;
     double offset = darkLine ? contrastOffset : -contrastOffset;
     Imgproc.adaptiveThreshold(
-        gray, mask, 255, Imgproc.ADAPTIVE_THRESH_MEAN_C, type, contrastBlockSize, offset);
+        gray, mask, 255, Imgproc.ADAPTIVE_THRESH_MEAN_C, type, CONTRAST_BLOCK_SIZE, offset);
   }
 
   private void updateBounds() {
@@ -170,14 +145,5 @@ public class LineDetector {
     upperA = new Scalar(range.upperA());
     lowerB = new Scalar(range.lowerB());
     upperB = new Scalar(range.upperB());
-  }
-
-  private void updateKernel() {
-    if (kernel != null) kernel.release();
-    kernel = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, new Size(morphSize, morphSize));
-  }
-
-  static int toOdd(int value) {
-    return value % 2 == 0 ? value + 1 : value;
   }
 }

@@ -247,47 +247,6 @@
                     android:text="@string/line_follower_show_mask" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/sensitivityLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textColor="@android:color/black"
-                tools:text="@string/line_follower_sensitivity" />
-
-            <SeekBar
-                android:id="@+id/sensitivitySeek"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100" />
-
-            <TextView
-                android:id="@+id/minAreaLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textColor="@android:color/black"
-                tools:text="@string/line_follower_min_area" />
-
-            <SeekBar
-                android:id="@+id/minAreaSeek"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <CheckBox
-                android:id="@+id/manualRangeToggle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/line_follower_manual_range" />
-
-            <LinearLayout
-                android:id="@+id/manualRangeContainer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone" />
-
             <CheckBox
                 android:id="@+id/advancedToggle"
                 android:layout_width="wrap_content"
@@ -302,26 +261,19 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/sensitivityLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="8dp"
+                    android:textColor="@android:color/black"
+                    tools:text="@string/line_follower_sensitivity" />
 
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/line_follower_steering_mode"
-                        android:textColor="@android:color/black" />
-
-                    <Spinner
-                        android:id="@+id/steeringModeSpinner"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="2"
-                        android:entries="@array/line_follower_steering_modes" />
-                </LinearLayout>
+                <SeekBar
+                    android:id="@+id/sensitivitySeek"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100" />
 
                 <LinearLayout
                     android:id="@+id/advancedSliders"

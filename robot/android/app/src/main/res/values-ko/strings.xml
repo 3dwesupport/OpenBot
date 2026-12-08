@@ -171,27 +171,15 @@
     <string name="line_follower_saved">설정이 저장되었습니다</string>
     <string name="line_follower_show_mask">마스크 보기</string>
     <string name="line_follower_sensitivity">민감도: %1$d</string>
-    <string name="line_follower_min_area">최소 선 면적: %1$d px</string>
-    <string name="line_follower_manual_range">수동 색상 범위</string>
     <string name="line_follower_start">시작</string>
     <string name="line_follower_pause">일시정지</string>
     <string name="line_follower_stop">정지</string>
-    <string name="line_follower_speed">속도: %1$d%%</string>
     <string name="line_follower_steering">조향: %1$.1fx</string>
     <string name="line_follower_advanced">고급 설정</string>
-    <string name="line_follower_steering_mode">조향</string>
     <string name="line_follower_reset_defaults">기본값으로 재설정</string>
-    <string name="line_follower_angle_weight">각도 가중치: %1$.2f</string>
-    <string name="line_follower_position_weight">위치 가중치: %1$.2f</string>
     <string name="line_follower_damping">감쇠 (D): %1$.2f</string>
     <string name="line_follower_max_correction">최대 보정: %1$.2f</string>
     <string name="line_follower_min_speed">최소 바퀴 속도: %1$.2f</string>
-    <string name="line_follower_max_speed">최대 바퀴 속도: %1$.2f</string>
-    <string name="line_follower_max_fps">최대 처리 속도: %1$d fps</string>
-    <string name="line_follower_roi_bottom">아래 영역: %1$d%%</string>
-    <string name="line_follower_roi_middle">가운데 영역: %1$d%%</string>
-    <string name="line_follower_roi_top">위 영역: %1$d%%</string>
-    <string name="line_follower_roi_height">영역 높이: %1$d%%</string>
     <string name="line_follower_connect_first">먼저 로봇을 연결하세요 (USB 또는 Bluetooth)</string>
     <string name="line_follower_robot_connected">로봇 연결됨</string>
     <string name="line_follower_robot_not_connected">로봇 연결 안 됨</string>
@@ -203,6 +191,7 @@
     <string name="line_follower_state_tracking">선을 따라가는 중</string>
     <string name="line_follower_state_line_lost">선을 놓침</string>
     <string name="line_follower_state_pivoting">선을 찾으려고 회전 중</string>
+    <string name="line_follower_state_corner">모서리에서 회전 중</string>
     <string name="line_follower_state_recovering">선을 다시 찾음</string>
     <string name="line_follower_state_stopped">정지됨</string>
     <string name="line_follower_state_error">오류</string>
@@ -214,10 +203,6 @@
     <string name="line_follower_reason_low_fps">휴대폰이 너무 느림 (5 fps 미만)</string>
     <string name="line_follower_reason_manual">수동 조종으로 전환됨</string>
     <string name="line_follower_reason_error">문제가 발생했습니다</string>
-    <string-array name="line_follower_steering_modes">
-        <item>단순 (각도 + 위치)</item>
-        <item>PID</item>
-    </string-array>
     <string-array name="line_follower_modes">
         <item>색상</item>
         <item>대비</item>

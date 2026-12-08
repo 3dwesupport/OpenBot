@@ -51,10 +51,4 @@ public class ColorPresetTest {
     assertEquals(DetectionMode.CONTRAST, DetectionMode.fromName("CONTRAST"));
     assertEquals(DetectionMode.COLOR, DetectionMode.fromName(null));
   }
-
-  @Test
-  public void toOdd_makesKernelSizesOdd() {
-    assertEquals(5, LineDetector.toOdd(4));
-    assertEquals(5, LineDetector.toOdd(5));
-  }
 }

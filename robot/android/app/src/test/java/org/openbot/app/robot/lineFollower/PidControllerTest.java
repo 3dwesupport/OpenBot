@@ -43,7 +43,6 @@ public class PidControllerTest {
     pid.setOutputLimit(0.5);
     pid.update(1, 0);
     for (int t = 100; t <= 2000; t += 100) pid.update(1, t);
-    assertEquals(0, pid.getIntegral(), 1e-9);
     // Error flips: output follows at once instead of unwinding a big integral.
     assertTrue(pid.update(-1, 2100) < 0);
   }
@@ -51,7 +50,6 @@ public class PidControllerTest {
   @Test
   public void derivative_reactsToChangeAndIsSmoothed() {
     PidController pid = new PidController(0, 0, 0.1);
-    pid.setDerivativeSmoothing(0.5);
     pid.update(0, 0);
     // Raw derivative 10/s, smoothed to 5/s, times kd 0.1.
     assertEquals(0.5, pid.update(1, 100), 1e-9);
@@ -70,7 +68,6 @@ public class PidControllerTest {
     pid.update(1, 0);
     pid.update(1, 100);
     pid.reset();
-    assertEquals(0, pid.getIntegral(), 0);
     assertEquals(0, pid.update(1, 200), 1e-9);
   }
 

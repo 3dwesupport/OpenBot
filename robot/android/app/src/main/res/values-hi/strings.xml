@@ -171,27 +171,15 @@
     <string name="line_follower_saved">सेटिंग्स सेव हुईं</string>
     <string name="line_follower_show_mask">मास्क दिखाएँ</string>
     <string name="line_follower_sensitivity">संवेदनशीलता: %1$d</string>
-    <string name="line_follower_min_area">न्यूनतम लाइन क्षेत्र: %1$d px</string>
-    <string name="line_follower_manual_range">मैन्युअल रंग सीमा</string>
     <string name="line_follower_start">शुरू करें</string>
     <string name="line_follower_pause">रोकें (पॉज़)</string>
     <string name="line_follower_stop">बंद करें</string>
-    <string name="line_follower_speed">गति: %1$d%%</string>
     <string name="line_follower_steering">स्टीयरिंग: %1$.1fx</string>
     <string name="line_follower_advanced">उन्नत सेटिंग्स</string>
-    <string name="line_follower_steering_mode">स्टीयरिंग</string>
     <string name="line_follower_reset_defaults">डिफ़ॉल्ट पर लौटाएँ</string>
-    <string name="line_follower_angle_weight">कोण भार: %1$.2f</string>
-    <string name="line_follower_position_weight">स्थिति भार: %1$.2f</string>
     <string name="line_follower_damping">डैम्पिंग (D): %1$.2f</string>
     <string name="line_follower_max_correction">अधिकतम सुधार: %1$.2f</string>
     <string name="line_follower_min_speed">न्यूनतम पहिया गति: %1$.2f</string>
-    <string name="line_follower_max_speed">अधिकतम पहिया गति: %1$.2f</string>
-    <string name="line_follower_max_fps">अधिकतम प्रोसेसिंग दर: %1$d fps</string>
-    <string name="line_follower_roi_bottom">निचला क्षेत्र: %1$d%%</string>
-    <string name="line_follower_roi_middle">मध्य क्षेत्र: %1$d%%</string>
-    <string name="line_follower_roi_top">ऊपरी क्षेत्र: %1$d%%</string>
-    <string name="line_follower_roi_height">क्षेत्र की ऊँचाई: %1$d%%</string>
     <string name="line_follower_connect_first">पहले रोबोट कनेक्ट करें (USB या Bluetooth)</string>
     <string name="line_follower_robot_connected">रोबोट कनेक्ट है</string>
     <string name="line_follower_robot_not_connected">रोबोट कनेक्ट नहीं है</string>
@@ -203,6 +191,7 @@
     <string name="line_follower_state_tracking">लाइन का पीछा कर रहा है</string>
     <string name="line_follower_state_line_lost">लाइन खो गई</string>
     <string name="line_follower_state_pivoting">लाइन ढूंढने के लिए घूम रहा है</string>
+    <string name="line_follower_state_corner">मोड़ पर घूम रहा है</string>
     <string name="line_follower_state_recovering">लाइन फिर मिल गई</string>
     <string name="line_follower_state_stopped">रुका हुआ</string>
     <string name="line_follower_state_error">त्रुटि</string>
@@ -214,10 +203,6 @@
     <string name="line_follower_reason_low_fps">फ़ोन बहुत धीमा है (5 fps से कम)</string>
     <string name="line_follower_reason_manual">मैन्युअल ड्राइव ने नियंत्रण लिया</string>
     <string name="line_follower_reason_error">कुछ गलत हो गया</string>
-    <string-array name="line_follower_steering_modes">
-        <item>सरल (कोण + स्थिति)</item>
-        <item>PID</item>
-    </string-array>
     <string-array name="line_follower_modes">
         <item>रंग</item>
         <item>कंट्रास्ट</item>

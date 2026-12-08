@@ -171,27 +171,15 @@
     <string name="line_follower_saved">设置已保存</string>
     <string name="line_follower_show_mask">显示掩码</string>
     <string name="line_follower_sensitivity">灵敏度：%1$d</string>
-    <string name="line_follower_min_area">最小线条面积：%1$d px</string>
-    <string name="line_follower_manual_range">手动颜色范围</string>
     <string name="line_follower_start">开始</string>
     <string name="line_follower_pause">暂停</string>
     <string name="line_follower_stop">停止</string>
-    <string name="line_follower_speed">速度：%1$d%%</string>
     <string name="line_follower_steering">转向：%1$.1fx</string>
     <string name="line_follower_advanced">高级设置</string>
-    <string name="line_follower_steering_mode">转向</string>
     <string name="line_follower_reset_defaults">恢复默认值</string>
-    <string name="line_follower_angle_weight">角度权重：%1$.2f</string>
-    <string name="line_follower_position_weight">位置权重：%1$.2f</string>
     <string name="line_follower_damping">阻尼 (D)：%1$.2f</string>
     <string name="line_follower_max_correction">最大修正：%1$.2f</string>
     <string name="line_follower_min_speed">最小轮速：%1$.2f</string>
-    <string name="line_follower_max_speed">最大轮速：%1$.2f</string>
-    <string name="line_follower_max_fps">最大处理速率：%1$d fps</string>
-    <string name="line_follower_roi_bottom">下方区域：%1$d%%</string>
-    <string name="line_follower_roi_middle">中间区域：%1$d%%</string>
-    <string name="line_follower_roi_top">上方区域：%1$d%%</string>
-    <string name="line_follower_roi_height">区域高度：%1$d%%</string>
     <string name="line_follower_connect_first">请先连接机器人（USB 或蓝牙）</string>
     <string name="line_follower_robot_connected">机器人已连接</string>
     <string name="line_follower_robot_not_connected">机器人未连接</string>
@@ -203,6 +191,7 @@
     <string name="line_follower_state_tracking">正在循线</string>
     <string name="line_follower_state_line_lost">线条丢失</string>
     <string name="line_follower_state_pivoting">正在原地转向寻找线条</string>
+    <string name="line_follower_state_corner">正在转角处转向</string>
     <string name="line_follower_state_recovering">重新找到线条</string>
     <string name="line_follower_state_stopped">已停止</string>
     <string name="line_follower_state_error">错误</string>
@@ -214,10 +203,6 @@
     <string name="line_follower_reason_low_fps">手机太慢（低于 5 fps）</string>
     <string name="line_follower_reason_manual">已切换为手动驾驶</string>
     <string name="line_follower_reason_error">出现问题</string>
-    <string-array name="line_follower_steering_modes">
-        <item>简单（角度 + 位置）</item>
-        <item>PID</item>
-    </string-array>
     <string-array name="line_follower_modes">
         <item>颜色</item>
         <item>对比度</item>

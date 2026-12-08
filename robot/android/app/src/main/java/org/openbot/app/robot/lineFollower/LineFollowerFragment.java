@@ -1,8 +1,13 @@
 package org.openbot.app.robot.lineFollower;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -35,12 +40,14 @@ import org.openbot.app.robot.databinding.FragmentLineFollowerBinding;
 import org.openbot.app.robot.env.ImageUtils;
 import org.openbot.app.robot.lineFollower.LineFollowerState.StopReason;
 import org.openbot.app.robot.utils.Constants;
+import org.openbot.app.robot.utils.Enums;
 import org.openbot.app.robot.utils.MovingAverage;
 import org.openbot.app.robot.vehicle.Control;
 import org.opencv.android.OpenCVLoader;
 import org.opencv.android.Utils;
 import org.opencv.core.Core;
 import org.opencv.core.Mat;
+import org.opencv.imgproc.Imgproc;
 import timber.log.Timber;
 
 public class LineFollowerFragment extends CameraFragment {
@@ -50,11 +57,12 @@ public class LineFollowerFragment extends CameraFragment {
   private static final long MASK_UPDATE_INTERVAL_MS = 200;
   private static final long WATCHDOG_INTERVAL_MS = 100;
   private static final long LOW_FPS_STOP_MS = 1000;
+  // Calm speed on straights (about 60% motor power), so colour detection keeps up.
+  private static final double BASE_SPEED = 0.3;
+  // The line is traced from the robot up to this share of the picture height, to see turns early.
+  private static final double LOOK_AHEAD_TOP = 0.2;
   // Controller drive input above this takes over from the line follower.
   private static final float MANUAL_OVERRIDE_MIN = 0.05f;
-  private static final String[] RANGE_LABELS = {
-    "H min", "H max", "S min", "S max", "V min", "V max"
-  };
 
   private FragmentLineFollowerBinding binding;
   private boolean openCvReady;
@@ -64,11 +72,7 @@ public class LineFollowerFragment extends CameraFragment {
   private LineFollowerSettings settings;
   private boolean calibrating;
   private boolean updatingUi;
-  private final SeekBar[] rangeSeeks = new SeekBar[6];
-  private final TextView[] rangeLabels = new TextView[6];
   private final List<Slider> sliders = new ArrayList<>();
-  private final List<Slider> simpleOnly = new ArrayList<>();
-  private final List<Slider> pidOnly = new ArrayList<>();
 
   // Handed from the UI thread to the camera thread.
   private final AtomicReference<LineFollowerSettings> pendingSettings = new AtomicReference<>();
@@ -85,12 +89,34 @@ public class LineFollowerFragment extends CameraFragment {
   private final Object driveLock = new Object();
   private final LineFollowerController controller = new LineFollowerController(new LineSteering());
   private final MotorCommandLimiter limiter = new MotorCommandLimiter();
+  private final StallBoost stallBoost = new StallBoost();
+  // Gyro heading, so spins know how far the robot really turned.
+  private final YawTracker yaw = new YawTracker();
+  private final SensorEventListener yawListener =
+      new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent e) {
+          if (e.sensor.getType() == Sensor.TYPE_GRAVITY) {
+            yaw.onGravity(e.values[0], e.values[1], e.values[2]);
+          } else {
+            yaw.onGyro(e.values[0], e.values[1], e.values[2], e.timestamp);
+          }
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+      };
 
   // Camera thread state, guarded by frameLock.
   private final Object frameLock = new Object();
   private boolean viewDestroyed;
   private Mat raw;
   private Mat upright;
+  // Small grey copies of this and the last frame, to see if the robot moves.
+  private Mat gray;
+  private Mat thumb;
+  private Mat lastThumb;
+  private Mat thumbDiff;
   private LineDetector detector;
   private final Bitmap[] maskBitmaps = new Bitmap[2];
   private int maskIndex;
@@ -99,6 +125,8 @@ public class LineFollowerFragment extends CameraFragment {
   private LineFollowerSettings activeSettings = new LineFollowerSettings();
   private final LineCandidates candidates = new LineCandidates();
   private final LineTracker tracker = new LineTracker();
+  private final LinePath linePath = new LinePath();
+  private byte[] maskBytes;
   private BirdsEyeMapper birdsEye;
   private final int[] roiTop = new int[LineCandidates.ROI_COUNT];
   private final int[] roiBottom = new int[LineCandidates.ROI_COUNT];
@@ -131,9 +159,10 @@ public class LineFollowerFragment extends CameraFragment {
             ? getString(R.string.line_follower_opencv_ready, Core.VERSION)
             : getString(R.string.line_follower_opencv_failed));
     setupConnectionToggles();
-    vehicle.setSpeedMultiplier(preferencesManager.getSpeedMode());
 
     settings = preferencesManager.getLineFollowerSettings();
+    // No speed slider: the speed is set on its own from the line ahead.
+    settings.baseSpeed = BASE_SPEED;
     setupDriveUi();
     setupSettingsUi();
     setupAdvancedUi();
@@ -177,16 +206,6 @@ public class LineFollowerFragment extends CameraFragment {
     LinearLayout drive = binding.driveContainer;
     addSlider(
         drive,
-        null,
-        0,
-        1,
-        100,
-        () -> settings.baseSpeed,
-        value -> settings.baseSpeed = value,
-        value -> getString(R.string.line_follower_speed, Math.round(value * 100)));
-    addSlider(
-        drive,
-        null,
         0.2,
         2,
         18,
@@ -241,6 +260,7 @@ public class LineFollowerFragment extends CameraFragment {
   // Caller holds driveLock.
   private void sendStop() {
     limiter.reset();
+    stallBoost.reset();
     vehicle.setControl(0, 0);
     lastCommand = LineFollowerController.STOP;
   }
@@ -325,6 +345,8 @@ public class LineFollowerFragment extends CameraFragment {
         return R.string.line_follower_state_line_lost;
       case PIVOTING:
         return R.string.line_follower_state_pivoting;
+      case CORNER_TURN:
+        return R.string.line_follower_state_corner;
       case RECOVERING:
         return R.string.line_follower_state_recovering;
       case STOPPED:
@@ -364,6 +386,7 @@ public class LineFollowerFragment extends CameraFragment {
       case RECOVERING:
       case LINE_LOST:
       case PIVOTING:
+      case CORNER_TURN:
         return Color.argb(200, 239, 108, 0);
       case ERROR:
         return Color.argb(200, 198, 40, 40);
@@ -391,7 +414,6 @@ public class LineFollowerFragment extends CameraFragment {
           ColorPreset preset = ColorPreset.values()[position];
           if (preset == settings.preset) return;
           settings.preset = preset;
-          updateRangeSeeks();
           pushSettings();
         });
 
@@ -431,27 +453,9 @@ public class LineFollowerFragment extends CameraFragment {
           binding.sensitivityLabel.setText(getString(R.string.line_follower_sensitivity, progress));
           if (settings.preset == ColorPreset.CUSTOM && settings.isCalibrated()) {
             settings.applyCalibration();
-            updateRangeSeeks();
           }
           pushSettings();
         });
-
-    binding.minAreaSeek.setMax(LineFollowerSettings.MAX_MIN_CONTOUR_AREA);
-    binding.minAreaSeek.setProgress(settings.minContourArea);
-    binding.minAreaLabel.setText(
-        getString(R.string.line_follower_min_area, settings.minContourArea));
-    onProgress(
-        binding.minAreaSeek,
-        progress -> {
-          settings.minContourArea = progress;
-          binding.minAreaLabel.setText(getString(R.string.line_follower_min_area, progress));
-          pushSettings();
-        });
-
-    buildRangeSeeks();
-    binding.manualRangeToggle.setOnCheckedChangeListener(
-        (b, checked) ->
-            binding.manualRangeContainer.setVisibility(checked ? View.VISIBLE : View.GONE));
 
     binding.showMask.setOnCheckedChangeListener(
         (b, checked) -> {
@@ -479,47 +483,6 @@ public class LineFollowerFragment extends CameraFragment {
           showCalibrationStatus(false);
           toast(R.string.line_follower_saved);
         });
-  }
-
-  private void buildRangeSeeks() {
-    LinearLayout container = binding.manualRangeContainer;
-    for (int i = 0; i < 6; i++) {
-      TextView label = new TextView(requireContext());
-      label.setTextColor(Color.BLACK);
-      SeekBar seek = new SeekBar(requireContext());
-      seek.setMax(i < 2 ? HsvRange.H_MAX : HsvRange.SV_MAX);
-      container.addView(label);
-      container.addView(seek);
-      rangeLabels[i] = label;
-      rangeSeeks[i] = seek;
-      onProgress(seek, progress -> onManualRangeChanged());
-    }
-    updateRangeSeeks();
-  }
-
-  private void updateRangeSeeks() {
-    HsvRange r = settings.activeRange();
-    int[] values = {r.hMin, r.hMax, r.sMin, r.sMax, r.vMin, r.vMax};
-    updatingUi = true;
-    for (int i = 0; i < 6; i++) {
-      rangeSeeks[i].setProgress(values[i]);
-      rangeLabels[i].setText(RANGE_LABELS[i] + ": " + values[i]);
-    }
-    updatingUi = false;
-  }
-
-  private void onManualRangeChanged() {
-    int[] v = new int[6];
-    for (int i = 0; i < 6; i++) {
-      v[i] = rangeSeeks[i].getProgress();
-      rangeLabels[i].setText(RANGE_LABELS[i] + ": " + v[i]);
-    }
-    settings.customRange = new HsvRange(v[0], v[1], v[2], v[3], v[4], v[5]);
-    if (settings.preset != ColorPreset.CUSTOM) {
-      settings.preset = ColorPreset.CUSTOM;
-      binding.colourSpinner.setSelection(ColorPreset.CUSTOM.ordinal());
-    }
-    pushSettings();
   }
 
   private PreviewMapper previewMapper() {
@@ -565,7 +528,6 @@ public class LineFollowerFragment extends CameraFragment {
     settings.floorSample = samples.floor;
     settings.applyCalibration();
     binding.colourSpinner.setSelection(ColorPreset.CUSTOM.ordinal());
-    updateRangeSeeks();
     pushSettings();
     showCalibrationStatus(true);
     binding.showMask.setChecked(true);
@@ -588,73 +550,10 @@ public class LineFollowerFragment extends CameraFragment {
     binding.advancedToggle.setOnCheckedChangeListener(
         (b, checked) ->
             binding.advancedContainer.setVisibility(checked ? View.VISIBLE : View.GONE));
-    binding.steeringModeSpinner.setSelection(settings.steeringMode.ordinal());
-    onSelected(
-        binding.steeringModeSpinner,
-        position -> {
-          settings.steeringMode = LineSteering.Mode.values()[position];
-          updateSteeringModeUi();
-          pushSettings();
-        });
 
     LinearLayout c = binding.advancedSliders;
     addSlider(
         c,
-        null,
-        0,
-        3,
-        60,
-        () -> settings.kAngle,
-        v -> settings.kAngle = v,
-        v -> getString(R.string.line_follower_angle_weight, v));
-    addSlider(
-        c,
-        null,
-        0,
-        3,
-        60,
-        () -> settings.kPos,
-        v -> settings.kPos = v,
-        v -> getString(R.string.line_follower_position_weight, v));
-    addSlider(
-        c,
-        simpleOnly,
-        0,
-        1,
-        50,
-        () -> settings.kD,
-        v -> settings.kD = v,
-        v -> getString(R.string.line_follower_damping, v));
-    addSlider(
-        c,
-        pidOnly,
-        0,
-        3,
-        60,
-        () -> settings.kp,
-        v -> settings.kp = v,
-        v -> String.format(Locale.US, "Kp: %.2f", v));
-    addSlider(
-        c,
-        pidOnly,
-        0,
-        2,
-        40,
-        () -> settings.ki,
-        v -> settings.ki = v,
-        v -> String.format(Locale.US, "Ki: %.2f", v));
-    addSlider(
-        c,
-        pidOnly,
-        0,
-        1,
-        50,
-        () -> settings.kd,
-        v -> settings.kd = v,
-        v -> String.format(Locale.US, "Kd: %.2f", v));
-    addSlider(
-        c,
-        null,
         0.1,
         1,
         18,
@@ -663,7 +562,6 @@ public class LineFollowerFragment extends CameraFragment {
         v -> getString(R.string.line_follower_max_correction, v));
     addSlider(
         c,
-        null,
         -1,
         0.5,
         30,
@@ -672,85 +570,39 @@ public class LineFollowerFragment extends CameraFragment {
         v -> getString(R.string.line_follower_min_speed, v));
     addSlider(
         c,
-        null,
-        0.1,
+        0,
         1,
-        18,
-        () -> settings.maxSpeed,
-        v -> settings.maxSpeed = Math.max(v, settings.minSpeed),
-        v -> getString(R.string.line_follower_max_speed, v));
-    addSlider(
-        c,
-        null,
-        LineFollowerSettings.MIN_MAX_FPS,
-        30,
-        30 - LineFollowerSettings.MIN_MAX_FPS,
-        () -> settings.maxFps,
-        v -> settings.maxFps = (int) Math.round(v),
-        v -> getString(R.string.line_follower_max_fps, (int) Math.round(v)));
-    for (int i = 0; i < LineCandidates.ROI_COUNT; i++) {
-      int roi = i;
-      int label =
-          i == 0
-              ? R.string.line_follower_roi_bottom
-              : i == 1 ? R.string.line_follower_roi_middle : R.string.line_follower_roi_top;
-      addSlider(
-          c,
-          null,
-          10,
-          95,
-          85,
-          () -> settings.roiCentersPct[roi],
-          v -> setRoiCenter(roi, (int) Math.round(v)),
-          v -> getString(label, (int) Math.round(v)));
-    }
-    addSlider(
-        c,
-        null,
-        4,
-        30,
-        26,
-        () -> settings.roiHeightPct,
-        v -> settings.roiHeightPct = (int) Math.round(v),
-        v -> getString(R.string.line_follower_roi_height, (int) Math.round(v)));
+        50,
+        () -> settings.kD,
+        v -> settings.kD = v,
+        v -> getString(R.string.line_follower_damping, v));
 
+    // Also resets values that have no control on screen.
     binding.resetAdvancedButton.setOnClickListener(
         v -> {
           LineFollowerSettings d = new LineFollowerSettings();
-          settings.steeringMode = d.steeringMode;
           settings.kAngle = d.kAngle;
           settings.kPos = d.kPos;
           settings.kD = d.kD;
-          settings.kp = d.kp;
-          settings.ki = d.ki;
-          settings.kd = d.kd;
-          settings.baseSpeed = d.baseSpeed;
+          settings.baseSpeed = BASE_SPEED;
           settings.steeringGain = d.steeringGain;
           settings.maxCorrection = d.maxCorrection;
           settings.minSpeed = d.minSpeed;
           settings.maxSpeed = d.maxSpeed;
           settings.maxFps = d.maxFps;
+          settings.minContourArea = d.minContourArea;
           settings.roiCentersPct = d.roiCentersPct.clone();
           settings.roiHeightPct = d.roiHeightPct;
-          binding.steeringModeSpinner.setSelection(settings.steeringMode.ordinal());
+          settings.sensitivity = d.sensitivity;
+          if (settings.preset == ColorPreset.CUSTOM && settings.isCalibrated()) {
+            settings.applyCalibration();
+          }
+          binding.sensitivitySeek.setProgress(d.sensitivity);
+          binding.sensitivityLabel.setText(
+              getString(R.string.line_follower_sensitivity, d.sensitivity));
           refreshSliders();
           pushSettings();
         });
-    updateSteeringModeUi();
-  }
-
-  // Keeps ROIs ordered bottom > middle > top with a 5 % gap.
-  private void setRoiCenter(int roi, int value) {
-    int[] c = settings.roiCentersPct;
-    int max = roi == 0 ? 95 : c[roi - 1] - 5;
-    int min = roi == LineCandidates.ROI_COUNT - 1 ? 10 : c[roi + 1] + 5;
-    c[roi] = Math.max(min, Math.min(max, value));
-  }
-
-  private void updateSteeringModeUi() {
-    boolean pid = settings.steeringMode == LineSteering.Mode.PID;
-    for (Slider s : simpleOnly) s.setVisible(!pid);
-    for (Slider s : pidOnly) s.setVisible(pid);
   }
 
   private void refreshSliders() {
@@ -807,17 +659,10 @@ public class LineFollowerFragment extends CameraFragment {
       seek.setProgress((int) Math.round((value - min) / (max - min) * steps));
       label.setText(formatter.format(value));
     }
-
-    void setVisible(boolean visible) {
-      int v = visible ? View.VISIBLE : View.GONE;
-      label.setVisibility(v);
-      seek.setVisibility(v);
-    }
   }
 
   private void addSlider(
       LinearLayout container,
-      @Nullable List<Slider> group,
       double min,
       double max,
       int steps,
@@ -832,7 +677,6 @@ public class LineFollowerFragment extends CameraFragment {
     container.addView(seek);
     Slider slider = new Slider(label, seek, min, max, steps, getter, formatter);
     sliders.add(slider);
-    if (group != null) group.add(slider);
     onProgress(
         seek,
         progress -> {
@@ -855,6 +699,18 @@ public class LineFollowerFragment extends CameraFragment {
   @Override
   public void onResume() {
     super.onResume();
+    // Speed is dynamic here, so commands are real motor power: no Slow / Normal / Fast scaling.
+    vehicle.setSpeedMultiplier(Enums.SpeedMode.FAST.getValue());
+    SensorManager sensors =
+        (SensorManager) requireContext().getSystemService(Context.SENSOR_SERVICE);
+    if (sensors != null) {
+      Sensor gravity = sensors.getDefaultSensor(Sensor.TYPE_GRAVITY);
+      Sensor gyro = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+      if (gravity != null && gyro != null) {
+        sensors.registerListener(yawListener, gravity, SensorManager.SENSOR_DELAY_GAME);
+        sensors.registerListener(yawListener, gyro, SensorManager.SENSOR_DELAY_GAME);
+      }
+    }
     binding.bleToggle.setChecked(vehicle.bleConnected());
     mainHandler.removeCallbacks(watchdog);
     mainHandler.post(watchdog);
@@ -863,6 +719,9 @@ public class LineFollowerFragment extends CameraFragment {
   @Override
   public void onPause() {
     mainHandler.removeCallbacks(watchdog);
+    SensorManager sensors =
+        (SensorManager) requireContext().getSystemService(Context.SENSOR_SERVICE);
+    if (sensors != null) sensors.unregisterListener(yawListener);
     // Safety: no motor command survives leaving the screen.
     if (controller.getState().isRunning()) {
       stopRobot(StopReason.PAUSED);
@@ -871,6 +730,9 @@ public class LineFollowerFragment extends CameraFragment {
         sendStop();
       }
     }
+    // Give the other screens back the speed mode the user picked.
+    Enums.SpeedMode saved = Enums.SpeedMode.getByID(preferencesManager.getSpeedMode());
+    vehicle.setSpeedMultiplier((saved != null ? saved : Enums.SpeedMode.NORMAL).getValue());
     super.onPause();
   }
 
@@ -882,9 +744,14 @@ public class LineFollowerFragment extends CameraFragment {
       if (raw != null) raw.release();
       if (upright != null) upright.release();
       if (detector != null) detector.release();
+      for (Mat m : new Mat[] {gray, thumb, lastThumb, thumbDiff}) if (m != null) m.release();
       raw = null;
       upright = null;
       detector = null;
+      gray = null;
+      thumb = null;
+      lastThumb = null;
+      thumbDiff = null;
     }
     super.onDestroyView();
   }
@@ -905,6 +772,7 @@ public class LineFollowerFragment extends CameraFragment {
     HsvSampler.Samples samples = null;
     boolean sampled = false;
     LineTrackingResult result;
+    double motion;
     synchronized (frameLock) {
       // A late frame after the view is gone must not allocate new buffers.
       if (viewDestroyed) return;
@@ -917,6 +785,7 @@ public class LineFollowerFragment extends CameraFragment {
       if (frame.cols() != imageWidth || frame.rows() != imageHeight) birdsEye = null;
       imageWidth = frame.cols();
       imageHeight = frame.rows();
+      motion = pictureMotion(frame);
 
       LineFollowerSettings s = pendingSettings.getAndSet(null);
       if (s != null) applySettings(s);
@@ -936,7 +805,12 @@ public class LineFollowerFragment extends CameraFragment {
       if (birdsEye == null) birdsEye = activeSettings.birdsEyeMapper(frame.cols(), frame.rows());
       activeSettings.roiRows(frame.rows(), roiTop, roiBottom);
       detector.findCandidates(roiTop, roiBottom, activeSettings.minContourArea, candidates);
-      result = tracker.update(candidates, birdsEye, now);
+      int pixels = (int) mask.total();
+      if (maskBytes == null || maskBytes.length != pixels) maskBytes = new byte[pixels];
+      mask.get(0, 0, maskBytes);
+      int lookAheadTop = (int) (LOOK_AHEAD_TOP * mask.rows());
+      linePath.set(maskBytes, mask.cols(), mask.rows(), lookAheadTop, roiBottom[0]);
+      result = tracker.update(candidates, linePath, birdsEye, now);
       lastResult = result;
 
       if (showMask && now - lastMaskMs >= MASK_UPDATE_INTERVAL_MS) {
@@ -945,7 +819,7 @@ public class LineFollowerFragment extends CameraFragment {
       }
     }
     controller.onCameraReady();
-    drive(result, now, frameStartNs, sensorNs);
+    drive(result, motion, now, frameStartNs, sensorNs);
     lastProcessedMs = now;
 
     if (sampled) postToUi(samplesResult(samples));
@@ -957,7 +831,33 @@ public class LineFollowerFragment extends CameraFragment {
     updateTiming(now);
   }
 
-  private void drive(LineTrackingResult result, long now, long frameStartNs, long sensorNs) {
+  // Mean grey change per pixel since the last frame; NaN on the first frame. Holds frameLock.
+  private double pictureMotion(Mat frame) {
+    if (gray == null) {
+      gray = new Mat();
+      thumb = new Mat();
+      lastThumb = new Mat();
+      thumbDiff = new Mat();
+    }
+    Imgproc.cvtColor(frame, gray, Imgproc.COLOR_RGBA2GRAY);
+    Imgproc.resize(
+        gray,
+        thumb,
+        new org.opencv.core.Size(frame.cols() / 4.0, frame.rows() / 4.0),
+        0,
+        0,
+        Imgproc.INTER_AREA);
+    double motion = Double.NaN;
+    if (!lastThumb.empty() && lastThumb.size().equals(thumb.size())) {
+      Core.absdiff(thumb, lastThumb, thumbDiff);
+      motion = Core.mean(thumbDiff).val[0];
+    }
+    thumb.copyTo(lastThumb);
+    return motion;
+  }
+
+  private void drive(
+      LineTrackingResult result, double motion, long now, long frameStartNs, long sensorNs) {
     double fps = avgFrameIntervalMs > 0 ? 1000.0 / avgFrameIntervalMs : SpeedLimiter.MIN_SCALE_FPS;
     double scale = SpeedLimiter.scale(fps, latencyMs);
     boolean stateChanged;
@@ -969,10 +869,21 @@ public class LineFollowerFragment extends CameraFragment {
       } else {
         lowFpsSinceMs = 0;
       }
-      Control command = controller.onFrame(result, scale, now);
+      // Last command drove the wheels but the picture did not move: add power.
+      boolean driving = before.isRunning() && !isStill(lastCommand);
+      double boost = stallBoost.update(driving, motion, now);
+      controller.setHeading(yaw.headingDeg());
+      Control next = controller.onFrame(result, scale, now);
+      // Lift weak commands so the wheels always turn; spins use fixed power.
+      boolean spinning = controller.isSpinning();
+      double extra =
+          spinning ? Math.max(boost, MotorPower.spinRamp(controller.spinMs(now))) : boost;
+      Control command = MotorPower.compensate(next, vehicle.getSpeedMultiplier(), extra, spinning);
       LineFollowerState after = controller.getState();
       // Spinning moves the line far in the image; drop the old positions.
-      if (after == LineFollowerState.PIVOTING && before != after) resetTrackerRequested = true;
+      boolean turning =
+          after == LineFollowerState.PIVOTING || after == LineFollowerState.CORNER_TURN;
+      if (turning && before != after) resetTrackerRequested = true;
       if (after.isRunning()) {
         if (limiter.shouldSend(command.getLeft(), command.getRight(), now)) {
           vehicle.setControl(command);
@@ -991,6 +902,10 @@ public class LineFollowerFragment extends CameraFragment {
             updateStateUi();
           });
     }
+  }
+
+  private static boolean isStill(Control c) {
+    return c.getLeft() == 0 && c.getRight() == 0;
   }
 
   // Frame-to-command latency: camera delay (when timestamps are usable) plus processing.

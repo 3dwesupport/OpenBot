@@ -4,13 +4,13 @@ package org.openbot.app.robot.lineFollower;
 public class PidController {
   /** Longest time step used; longer gaps (stalls) are clamped. */
   public static final double MAX_DT_S = 0.2;
+  /** Share of the old derivative kept per step, to smooth camera noise. */
+  public static final double DERIVATIVE_SMOOTHING = 0.5;
 
   private double kp;
   private double ki;
   private double kd;
   private double outputLimit = 1;
-  // 0 = no smoothing, close to 1 = heavy smoothing of the derivative.
-  private double derivativeSmoothing = 0.5;
 
   private double integral;
   private double previousError;
@@ -33,19 +33,11 @@ public class PidController {
     this.outputLimit = Math.abs(outputLimit);
   }
 
-  public void setDerivativeSmoothing(double smoothing) {
-    this.derivativeSmoothing = Math.max(0, Math.min(0.95, smoothing));
-  }
-
   public void reset() {
     integral = 0;
     derivative = 0;
     hasPrevious = false;
     lastOutput = 0;
-  }
-
-  public double getIntegral() {
-    return integral;
   }
 
   /** Returns the output clamped to the output limit. */
@@ -62,7 +54,7 @@ public class PidController {
     dt = Math.min(dt, MAX_DT_S);
 
     double rawDerivative = (error - previousError) / dt;
-    derivative = derivativeSmoothing * derivative + (1 - derivativeSmoothing) * rawDerivative;
+    derivative = DERIVATIVE_SMOOTHING * derivative + (1 - DERIVATIVE_SMOOTHING) * rawDerivative;
 
     double unclamped = kp * error + ki * (integral + error * dt) + kd * derivative;
     // Anti-windup: stop integrating while the output is saturated in the same direction.

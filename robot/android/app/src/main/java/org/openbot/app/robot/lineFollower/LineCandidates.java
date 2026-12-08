@@ -12,6 +12,9 @@ public final class LineCandidates {
   public final float[][] y = new float[ROI_COUNT][MAX_PER_ROI];
   public final float[][] area = new float[ROI_COUNT][MAX_PER_ROI];
   public final float[][] width = new float[ROI_COUNT][MAX_PER_ROI];
+  // One pixel that surely belongs to the blob, to check which line it is part of.
+  public final int[][] seedX = new int[ROI_COUNT][MAX_PER_ROI];
+  public final int[][] seedY = new int[ROI_COUNT][MAX_PER_ROI];
 
   public void clear(int imageWidth, int imageHeight) {
     this.imageWidth = imageWidth;
@@ -19,8 +22,14 @@ public final class LineCandidates {
     for (int i = 0; i < ROI_COUNT; i++) count[i] = 0;
   }
 
-  /** Adds a blob; when the ROI is full the smallest blob is replaced. */
+  /** Adds a blob with its centre as seed pixel. */
   public void add(int roi, float cx, float cy, float blobArea, float blobWidth) {
+    add(roi, cx, cy, blobArea, blobWidth, Math.round(cx), Math.round(cy));
+  }
+
+  /** Adds a blob; when the ROI is full the smallest blob is replaced. */
+  public void add(
+      int roi, float cx, float cy, float blobArea, float blobWidth, int seedPx, int seedPy) {
     int n = count[roi];
     int slot = n;
     if (n == MAX_PER_ROI) {
@@ -34,5 +43,7 @@ public final class LineCandidates {
     y[roi][slot] = cy;
     area[roi][slot] = blobArea;
     width[roi][slot] = blobWidth;
+    seedX[roi][slot] = seedPx;
+    seedY[roi][slot] = seedPy;
   }
 }

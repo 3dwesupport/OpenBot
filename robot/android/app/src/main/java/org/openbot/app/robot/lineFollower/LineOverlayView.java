@@ -10,7 +10,7 @@ import android.util.AttributeSet;
 import android.view.View;
 import androidx.annotation.Nullable;
 
-/** Draws ROIs, image centre, line centroids, direction and status on top of the preview. */
+/** Draws ROIs, image centre, the followed line (start to end), corner and status. */
 public class LineOverlayView extends View {
   private final Paint roiPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint centrePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -18,6 +18,8 @@ public class LineOverlayView extends View {
   private final Paint pathPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint chipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint endPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint cornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Path path = new Path();
 
   private LineTrackingResult result;
@@ -45,6 +47,10 @@ public class LineOverlayView extends View {
     textPaint.setColor(Color.WHITE);
     textPaint.setTextSize(14 * density);
     chipPaint.setStyle(Paint.Style.FILL);
+    endPaint.setStyle(Paint.Style.STROKE);
+    endPaint.setStrokeWidth(3 * density);
+    endPaint.setColor(Color.GREEN);
+    cornerPaint.setColor(Color.rgb(255, 140, 0));
   }
 
   /** Call on the UI thread. */
@@ -95,6 +101,18 @@ public class LineOverlayView extends View {
       if (started) path.lineTo(p[0], p[1]);
       else path.moveTo(p[0], p[1]);
       started = true;
+    }
+    // Followed line continues to its end point (ring); a corner ahead shows as an orange dot.
+    if (started && !Float.isNaN(result.endX)) {
+      float[] corner = null;
+      if (result.hasCorner()) {
+        corner = mapper.imageToView(result.cornerX, result.cornerY);
+        path.lineTo(corner[0], corner[1]);
+      }
+      float[] end = mapper.imageToView(result.endX, result.endY);
+      path.lineTo(end[0], end[1]);
+      canvas.drawCircle(end[0], end[1], radius, endPaint);
+      if (corner != null) canvas.drawCircle(corner[0], corner[1], radius * 1.3f, cornerPaint);
     }
     canvas.drawPath(path, pathPaint);
   }

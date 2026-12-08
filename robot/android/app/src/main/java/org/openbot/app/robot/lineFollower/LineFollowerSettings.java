@@ -1,5 +1,9 @@
 package org.openbot.app.robot.lineFollower;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /** All saved Line Follower settings. Plain data; copy() before handing to another thread. */
 public class LineFollowerSettings {
   public enum CameraView {
@@ -17,7 +21,6 @@ public class LineFollowerSettings {
   public static final int[] TILT_OPTIONS_DEG = {0, 15, 30};
   public static final int DEFAULT_SENSITIVITY = 50;
   public static final int DEFAULT_MIN_CONTOUR_AREA = 60;
-  public static final int MAX_MIN_CONTOUR_AREA = 1000;
   public static final int[] DEFAULT_ROI_CENTERS_PCT = {85, 65, 45};
   public static final int DEFAULT_ROI_HEIGHT_PCT = 12;
   // Above SpeedLimiter.STOP_FPS so the setting alone never stops the robot.
@@ -34,15 +37,11 @@ public class LineFollowerSettings {
   public int[] roiCentersPct = DEFAULT_ROI_CENTERS_PCT.clone();
   public int roiHeightPct = DEFAULT_ROI_HEIGHT_PCT;
 
-  // Steering: simple = angle and position weights (+ optional D); PID = advanced.
-  public LineSteering.Mode steeringMode = LineSteering.Mode.SIMPLE;
+  // Steering: angle and position weights plus damping (D).
   public double kAngle = 1.0;
   public double kPos = 0.3;
   public double kD = 0;
-  public double kp = 0.6;
-  public double ki = 0;
-  public double kd = 0;
-  // Speeds are wheel commands from -1 to 1, before the speed mode multiplier.
+  // Speeds are wheel commands from -1 to 1.
   public double baseSpeed = 0.5;
   public double steeringGain = 1.0;
   public double maxCorrection = 0.6;
@@ -119,19 +118,11 @@ public class LineFollowerSettings {
   }
 
   public String steeringToCsv() {
-    return steeringMode.name()
-        + ","
-        + kAngle
+    return kAngle
         + ","
         + kPos
         + ","
         + kD
-        + ","
-        + kp
-        + ","
-        + ki
-        + ","
-        + kd
         + ","
         + baseSpeed
         + ","
@@ -149,25 +140,24 @@ public class LineFollowerSettings {
   /** Reads steering values; keeps defaults when the text is missing or broken. */
   public void steeringFromCsv(String csv) {
     if (csv == null) return;
-    String[] p = csv.split(",");
-    if (p.length != 13) return;
+    List<String> p = new ArrayList<>(Arrays.asList(csv.split(",")));
+    // Older saves also held PID mode and gains (fields 0, 4, 5, 6).
+    if (p.size() == 13) {
+      for (int i : new int[] {6, 5, 4, 0}) p.remove(i);
+    }
+    if (p.size() != 9) return;
     try {
-      LineSteering.Mode mode = LineSteering.Mode.fromName(p[0]);
-      double[] v = new double[12];
-      for (int i = 0; i < 12; i++) v[i] = Double.parseDouble(p[i + 1]);
-      steeringMode = mode;
+      double[] v = new double[9];
+      for (int i = 0; i < 9; i++) v[i] = Double.parseDouble(p.get(i));
       kAngle = v[0];
       kPos = v[1];
       kD = v[2];
-      kp = v[3];
-      ki = v[4];
-      kd = v[5];
-      baseSpeed = v[6];
-      steeringGain = v[7];
-      maxCorrection = v[8];
-      minSpeed = v[9];
-      maxSpeed = v[10];
-      maxFps = (int) v[11];
+      baseSpeed = v[3];
+      steeringGain = v[4];
+      maxCorrection = v[5];
+      minSpeed = v[6];
+      maxSpeed = v[7];
+      maxFps = (int) v[8];
       clampSteering();
     } catch (NumberFormatException e) {
       // Keep defaults.
@@ -179,9 +169,6 @@ public class LineFollowerSettings {
     kAngle = clamp(kAngle, 0, 3);
     kPos = clamp(kPos, 0, 3);
     kD = clamp(kD, 0, 1);
-    kp = clamp(kp, 0, 3);
-    ki = clamp(ki, 0, 2);
-    kd = clamp(kd, 0, 1);
     baseSpeed = clamp(baseSpeed, 0, 1);
     steeringGain = clamp(steeringGain, 0.2, 2);
     maxCorrection = clamp(maxCorrection, 0.1, 1);
@@ -222,13 +209,9 @@ public class LineFollowerSettings {
     c.tiltDeg = tiltDeg;
     c.roiCentersPct = roiCentersPct.clone();
     c.roiHeightPct = roiHeightPct;
-    c.steeringMode = steeringMode;
     c.kAngle = kAngle;
     c.kPos = kPos;
     c.kD = kD;
-    c.kp = kp;
-    c.ki = ki;
-    c.kd = kd;
     c.baseSpeed = baseSpeed;
     c.steeringGain = steeringGain;
     c.maxCorrection = maxCorrection;

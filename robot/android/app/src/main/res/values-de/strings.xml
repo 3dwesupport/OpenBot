@@ -171,27 +171,15 @@
     <string name="line_follower_saved">Einstellungen gespeichert</string>
     <string name="line_follower_show_mask">Maske zeigen</string>
     <string name="line_follower_sensitivity">Empfindlichkeit: %1$d</string>
-    <string name="line_follower_min_area">Min. Linienfläche: %1$d px</string>
-    <string name="line_follower_manual_range">Farbbereich von Hand</string>
     <string name="line_follower_start">Start</string>
     <string name="line_follower_pause">Pause</string>
     <string name="line_follower_stop">Stopp</string>
-    <string name="line_follower_speed">Tempo: %1$d%%</string>
     <string name="line_follower_steering">Lenkung: %1$.1fx</string>
     <string name="line_follower_advanced">Erweiterte Einstellungen</string>
-    <string name="line_follower_steering_mode">Lenkung</string>
     <string name="line_follower_reset_defaults">Auf Standard zurücksetzen</string>
-    <string name="line_follower_angle_weight">Winkel-Gewicht: %1$.2f</string>
-    <string name="line_follower_position_weight">Positions-Gewicht: %1$.2f</string>
     <string name="line_follower_damping">Dämpfung (D): %1$.2f</string>
     <string name="line_follower_max_correction">Max. Korrektur: %1$.2f</string>
     <string name="line_follower_min_speed">Min. Radtempo: %1$.2f</string>
-    <string name="line_follower_max_speed">Max. Radtempo: %1$.2f</string>
-    <string name="line_follower_max_fps">Max. Verarbeitungsrate: %1$d fps</string>
-    <string name="line_follower_roi_bottom">Unterer Bereich: %1$d%%</string>
-    <string name="line_follower_roi_middle">Mittlerer Bereich: %1$d%%</string>
-    <string name="line_follower_roi_top">Oberer Bereich: %1$d%%</string>
-    <string name="line_follower_roi_height">Bereichshöhe: %1$d%%</string>
     <string name="line_follower_connect_first">Verbinde zuerst den Roboter (USB oder Bluetooth)</string>
     <string name="line_follower_robot_connected">Roboter verbunden</string>
     <string name="line_follower_robot_not_connected">Roboter nicht verbunden</string>
@@ -203,6 +191,7 @@
     <string name="line_follower_state_tracking">Folgt der Linie</string>
     <string name="line_follower_state_line_lost">Linie verloren</string>
     <string name="line_follower_state_pivoting">Dreht sich zur Linie</string>
+    <string name="line_follower_state_corner">Dreht an der Ecke</string>
     <string name="line_follower_state_recovering">Linie wiedergefunden</string>
     <string name="line_follower_state_stopped">Gestoppt</string>
     <string name="line_follower_state_error">Fehler</string>
@@ -214,10 +203,6 @@
     <string name="line_follower_reason_low_fps">Telefon zu langsam (unter 5 fps)</string>
     <string name="line_follower_reason_manual">Manuelle Steuerung hat übernommen</string>
     <string name="line_follower_reason_error">Etwas ist schiefgelaufen</string>
-    <string-array name="line_follower_steering_modes">
-        <item>Einfach (Winkel + Position)</item>
-        <item>PID</item>
-    </string-array>
     <string-array name="line_follower_modes">
         <item>Farbe</item>
         <item>Kontrast</item>

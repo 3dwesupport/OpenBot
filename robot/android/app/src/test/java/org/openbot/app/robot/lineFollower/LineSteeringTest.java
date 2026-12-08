@@ -44,11 +44,11 @@ public class LineSteeringTest {
 
   @Test
   public void lineOnTheRight_turnsRight() {
-    Control c = steering.compute(line(50, 0), 1, 0);
+    Control c = steering.compute(line(40, 0), 1, 0);
     assertTrue(c.getLeft() > c.getRight());
-    // 0.3 * 0.5 = 0.15 turn.
-    assertEquals(0.65f, c.getLeft(), 1e-6);
-    assertEquals(0.35f, c.getRight(), 1e-6);
+    // 0.3 * 0.4 = 0.12 turn.
+    assertEquals(0.62f, c.getLeft(), 1e-6);
+    assertEquals(0.38f, c.getRight(), 1e-6);
   }
 
   @Test
@@ -75,13 +75,68 @@ public class LineSteeringTest {
   }
 
   @Test
-  public void bendAhead_slowsDownBeforeTheAngleGrows() {
-    Control straight = steering.compute(line(0, 0), 1, 0);
+  public void bendAhead_slowsDownAndSteersEarly() {
+    Control c = steering.compute(line(0, 0, 60), 1, 0);
+    // Full bend: base 0.5 * (1 - 0.6) = 0.2; look-ahead 0.8 * 0.5 * 50 / 90 turns right.
+    assertEquals(0.5 * (1 - LineSteering.CURVE_SLOWDOWN), (c.getLeft() + c.getRight()) / 2.0, 1e-6);
+    assertEquals(0.8 * 0.5 * 50 / 90, (c.getLeft() - c.getRight()) / 2.0, 1e-6);
+  }
+
+  @Test
+  public void lookAhead_growsWithSpeed() {
+    LineTrackingResult bend = line(0, 0, 40);
+    assertEquals(0.8 * 0.5 * 30 / 90, steering.lookAhead(bend, 1), 1e-9);
+    assertEquals(0.8 * 0.2 * 30 / 90, steering.lookAhead(bend, 0.4), 1e-9);
+    assertTrue(steering.lookAhead(line(0, 0, -40), 1) < 0);
+    assertEquals(0, steering.lookAhead(line(0, 0, Double.NaN), 1), 1e-9);
+  }
+
+  @Test
+  public void cornerAhead_brakesButDoesNotCutTheCorner() {
+    LineTrackingResult corner =
+        new LineTrackingResult(
+            true,
+            new boolean[] {true, true, true},
+            new float[3],
+            new float[3],
+            0,
+            0,
+            -90,
+            1,
+            0,
+            60,
+            90,
+            160,
+            90,
+            -90,
+            0.5);
+    assertEquals(0, steering.lookAhead(corner, 1), 1e-9);
+    Control c = steering.compute(corner, 1, 0);
+    assertEquals(0.5 * (1 - LineSteering.CURVE_SLOWDOWN), c.getLeft(), 1e-6);
+    assertEquals(c.getLeft(), c.getRight(), 1e-6);
+  }
+
+  @Test
+  public void smallTurnChange_isSmoothed() {
+    steering.compute(line(10, 0), 1, 0);
+    Control c = steering.compute(line(20, 0), 1, 50);
+    // Turn goes from 0.03 toward 0.06, only half way in one frame.
+    assertEquals(0.045, (c.getLeft() - c.getRight()) / 2.0, 1e-6);
+  }
+
+  @Test
+  public void bigTurnChange_passesAtOnce() {
+    steering.compute(line(0, 0), 1, 0);
+    Control c = steering.compute(line(0, 30), 1, 50);
+    assertEquals(30 / 90.0, (c.getLeft() - c.getRight()) / 2.0, 1e-6);
+  }
+
+  @Test
+  public void reset_clearsSmoothing() {
+    steering.compute(line(10, 0), 1, 0);
     steering.reset();
-    Control bendAhead = steering.compute(line(0, 0, 60), 1, 0);
-    // Full bend: 0.5 * (1 - 0.7) = 0.15.
-    assertEquals(0.5f, straight.getLeft(), 1e-6);
-    assertEquals(0.15f, bendAhead.getLeft(), 1e-6);
+    Control c = steering.compute(line(20, 0), 1, 50);
+    assertEquals(0.06, (c.getLeft() - c.getRight()) / 2.0, 1e-6);
   }
 
   @Test
@@ -94,9 +149,9 @@ public class LineSteeringTest {
   public void turn_isLimitedByMaxCorrection() {
     s.maxCorrection = 0.2;
     Control c = steering.compute(line(100, 90), 1, 0);
-    // Base 0.5 * 0.3 at full bend, halved at full turn = 0.075; turn capped at 0.2.
-    assertEquals(0.275f, c.getLeft(), 1e-6);
-    assertEquals(-0.125f, c.getRight(), 1e-6);
+    // Line at the edge: no forward drive; turn capped at 0.2.
+    assertEquals(0.2f, c.getLeft(), 1e-6);
+    assertEquals(-0.2f, c.getRight(), 1e-6);
   }
 
   @Test
@@ -129,9 +184,9 @@ public class LineSteeringTest {
   @Test
   public void lastError_isKeptAfterResetAndClearedOnRequest() {
     assertTrue(Double.isNaN(steering.lastError()));
-    steering.compute(line(50, 0), 1, 0);
+    steering.compute(line(40, 0), 1, 0);
     steering.reset();
-    assertEquals(0.15, steering.lastError(), 1e-9);
+    assertEquals(0.12, steering.lastError(), 1e-9);
     steering.clearLastError();
     assertTrue(Double.isNaN(steering.lastError()));
   }
@@ -157,33 +212,52 @@ public class LineSteeringTest {
   }
 
   @Test
-  public void pidMode_usesPidGains() {
-    s.steeringMode = LineSteering.Mode.PID;
-    s.kp = 2;
-    s.maxCorrection = 1;
-    Control c = steering.compute(line(10, 0), 1, 0);
-    // error 0.03, kp 2 = 0.06 turn.
-    assertEquals(0.56f, c.getLeft(), 1e-6);
+  public void steeringGain_scalesTheTurn() {
+    s.steeringGain = 2;
+    Control c = steering.compute(line(40, 0), 1, 0);
+    assertEquals(0.74f, c.getLeft(), 1e-6);
   }
 
   @Test
-  public void steeringGain_scalesTheTurn() {
-    s.steeringGain = 2;
-    Control c = steering.compute(line(50, 0), 1, 0);
-    assertEquals(0.8f, c.getLeft(), 1e-6);
+  public void edgeShare_growsTowardThePictureEdge() {
+    assertEquals(0, LineSteering.edgeShare(line(40, 0)), 1e-9);
+    assertEquals(0.5, LineSteering.edgeShare(line(-60, 0)), 1e-9);
+    assertEquals(1, LineSteering.edgeShare(line(95, 0)), 1e-9);
+  }
+
+  @Test
+  public void lineAtTheEdge_turnsInPlaceWithoutDrivingOn() {
+    Control c = steering.compute(line(80, 0), 1, 0);
+    // Outer wheel forward, inner wheel backward: turning on the spot.
+    assertTrue(c.getLeft() > 0);
+    assertTrue(c.getRight() < 0);
+  }
+
+  @Test
+  public void lineNearEdge_turnsTowardItEvenWhenAngledAway() {
+    Control c = steering.compute(line(60, -30), 1, 0);
+    assertTrue(c.getLeft() > c.getRight());
   }
 
   @Test
   public void steeringCsv_roundTripAndClamp() {
-    s.steeringMode = LineSteering.Mode.PID;
-    s.kp = 1.5;
+    s.kPos = 1.5;
     s.maxFps = 99;
     LineFollowerSettings back = new LineFollowerSettings();
     back.steeringFromCsv(s.steeringToCsv());
-    assertEquals(LineSteering.Mode.PID, back.steeringMode);
-    assertEquals(1.5, back.kp, 1e-9);
+    assertEquals(1.5, back.kPos, 1e-9);
     assertEquals(30, back.maxFps);
     back.steeringFromCsv("broken");
-    assertEquals(1.5, back.kp, 1e-9);
+    assertEquals(1.5, back.kPos, 1e-9);
+  }
+
+  @Test
+  public void steeringCsv_readsOldSavesWithPidValues() {
+    LineFollowerSettings back = new LineFollowerSettings();
+    back.steeringFromCsv("PID,1.0,0.5,0.1,0.6,0.0,0.0,0.3,1.2,0.6,-0.2,1.0,20");
+    assertEquals(0.5, back.kPos, 1e-9);
+    assertEquals(0.1, back.kD, 1e-9);
+    assertEquals(1.2, back.steeringGain, 1e-9);
+    assertEquals(20, back.maxFps);
   }
 }

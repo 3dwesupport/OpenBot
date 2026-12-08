@@ -8,16 +8,17 @@ public enum LineFollowerState {
   TRACKING,
   LINE_LOST,
   PIVOTING,
+  CORNER_TURN,
   RECOVERING,
   STOPPED,
   ERROR;
 
   public boolean isRunning() {
-    return this == TRACKING || this == LINE_LOST || this == PIVOTING || this == RECOVERING;
-  }
-
-  public boolean mayDrive() {
-    return isRunning();
+    return this == TRACKING
+        || this == LINE_LOST
+        || this == PIVOTING
+        || this == CORNER_TURN
+        || this == RECOVERING;
   }
 
   /** Why the robot stopped. */
