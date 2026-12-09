@@ -59,6 +59,7 @@ public class LineFollowerFragment extends CameraFragment {
   // Portrait order; CameraFragment swaps it to 320x180 in landscape (16:9 like the preview).
   private static final Size ANALYSIS_SIZE = new Size(180, 320);
   private static final long UI_UPDATE_INTERVAL_MS = 500;
+  private static final double TILT_REBUILD_DEG = 2;
   // Yellow: the pop-up always starts with this colour.
   private static final int[] DEFAULT_CUSTOM_RGB = {255, 255, 0};
   private static final long MASK_UPDATE_INTERVAL_MS = 200;
@@ -98,12 +99,15 @@ public class LineFollowerFragment extends CameraFragment {
   private final StallBoost stallBoost = new StallBoost();
   // Gyro heading, so spins know how far the robot really turned.
   private final YawTracker yaw = new YawTracker();
-  private final SensorEventListener yawListener =
+  // Camera tilt from gravity, so the phone can be mounted at any angle.
+  private final TiltTracker tilt = new TiltTracker();
+  private final SensorEventListener sensorListener =
       new SensorEventListener() {
         @Override
         public void onSensorChanged(SensorEvent e) {
           if (e.sensor.getType() == Sensor.TYPE_GRAVITY) {
             yaw.onGravity(e.values[0], e.values[1], e.values[2]);
+            tilt.onGravity(e.values[0], e.values[1], e.values[2]);
           } else {
             yaw.onGyro(e.values[0], e.values[1], e.values[2], e.timestamp);
           }
@@ -134,6 +138,7 @@ public class LineFollowerFragment extends CameraFragment {
   private final LinePath linePath = new LinePath();
   private byte[] maskBytes;
   private BirdsEyeMapper birdsEye;
+  private double birdsEyeTiltDeg;
   private final int[] roiTop = new int[LineCandidates.ROI_COUNT];
   private final int[] roiBottom = new int[LineCandidates.ROI_COUNT];
   private volatile LineTrackingResult lastResult;
@@ -183,6 +188,7 @@ public class LineFollowerFragment extends CameraFragment {
     binding.bleToggle.setVisibility(usb ? View.GONE : View.VISIBLE);
     binding.usbToggle.setChecked(vehicle.isUsbConnected());
     binding.bleToggle.setChecked(vehicle.bleConnected());
+    binding.cameraToggle.setOnClickListener(v -> toggleCamera());
     mViewModel
         .getUsbStatus()
         .observe(getViewLifecycleOwner(), status -> binding.usbToggle.setChecked(status));
@@ -327,6 +333,8 @@ public class LineFollowerFragment extends CameraFragment {
     LineFollowerState state = controller.getState();
     setButtonEnabled(binding.startButton, !state.isRunning());
     setButtonEnabled(binding.pauseButton, state.isRunning());
+    // Switching camera mid-drive would stop the robot (no pictures), so only when stopped.
+    setButtonEnabled(binding.cameraToggle, !state.isRunning());
   }
 
   // State name, plus why it stopped; shown on the camera view.
@@ -409,6 +417,7 @@ public class LineFollowerFragment extends CameraFragment {
   // ---- Setup section ----
 
   private void setupSettingsUi() {
+    initArraySpinner(binding.modeSpinner, R.array.line_follower_modes);
     binding.modeSpinner.setSelection(settings.mode.ordinal());
     onSelected(
         binding.modeSpinner,
@@ -437,32 +446,6 @@ public class LineFollowerFragment extends CameraFragment {
     binding.colourSpinner.setOnReselectedListener(
         position -> {
           if (position == ColorPreset.CUSTOM.ordinal()) showRgbDialog();
-        });
-
-    binding.cameraViewSpinner.setSelection(settings.cameraView.ordinal());
-    onSelected(
-        binding.cameraViewSpinner,
-        position -> {
-          settings.cameraView = LineFollowerSettings.CameraView.values()[position];
-          pushSettings();
-        });
-
-    String[] tilts = new String[LineFollowerSettings.TILT_OPTIONS_DEG.length];
-    int tiltIndex = 0;
-    for (int i = 0; i < tilts.length; i++) {
-      tilts[i] = LineFollowerSettings.TILT_OPTIONS_DEG[i] + "°";
-      if (LineFollowerSettings.TILT_OPTIONS_DEG[i] == settings.tiltDeg) tiltIndex = i;
-    }
-    ArrayAdapter<String> tiltAdapter =
-        new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_item, tilts);
-    tiltAdapter.setDropDownViewResource(android.R.layout.simple_dropdown_item_1line);
-    binding.tiltSpinner.setAdapter(tiltAdapter);
-    binding.tiltSpinner.setSelection(tiltIndex);
-    onSelected(
-        binding.tiltSpinner,
-        position -> {
-          settings.tiltDeg = LineFollowerSettings.TILT_OPTIONS_DEG[position];
-          pushSettings();
         });
 
     binding.sensitivitySeek.setProgress(settings.sensitivity);
@@ -591,9 +574,9 @@ public class LineFollowerFragment extends CameraFragment {
     ColourAdapter() {
       super(
           requireContext(),
-          android.R.layout.simple_spinner_item,
+          R.layout.spinner_item,
           getResources().getTextArray(R.array.line_follower_colours));
-      setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+      setDropDownViewResource(android.R.layout.simple_dropdown_item_1line);
     }
 
     @NonNull
@@ -787,9 +770,11 @@ public class LineFollowerFragment extends CameraFragment {
     if (sensors != null) {
       Sensor gravity = sensors.getDefaultSensor(Sensor.TYPE_GRAVITY);
       Sensor gyro = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
-      if (gravity != null && gyro != null) {
-        sensors.registerListener(yawListener, gravity, SensorManager.SENSOR_DELAY_GAME);
-        sensors.registerListener(yawListener, gyro, SensorManager.SENSOR_DELAY_GAME);
+      if (gravity != null) {
+        sensors.registerListener(sensorListener, gravity, SensorManager.SENSOR_DELAY_GAME);
+      }
+      if (gyro != null) {
+        sensors.registerListener(sensorListener, gyro, SensorManager.SENSOR_DELAY_GAME);
       }
     }
     binding.bleToggle.setChecked(vehicle.bleConnected());
@@ -802,7 +787,7 @@ public class LineFollowerFragment extends CameraFragment {
     mainHandler.removeCallbacks(watchdog);
     SensorManager sensors =
         (SensorManager) requireContext().getSystemService(Context.SENSOR_SERVICE);
-    if (sensors != null) sensors.unregisterListener(yawListener);
+    if (sensors != null) sensors.unregisterListener(sensorListener);
     // Safety: no motor command survives leaving the screen.
     if (controller.getState().isRunning()) {
       stopRobot(StopReason.PAUSED);
@@ -875,7 +860,7 @@ public class LineFollowerFragment extends CameraFragment {
 
       Mat mask = detector.detect(frame);
       lineCoverage = detector.coverage();
-      if (birdsEye == null) birdsEye = activeSettings.birdsEyeMapper(frame.cols(), frame.rows());
+      updateBirdsEye(frame.cols(), frame.rows());
       activeSettings.roiRows(frame.rows(), roiTop, roiBottom);
       detector.findCandidates(roiTop, roiBottom, activeSettings.minContourArea, candidates);
       int pixels = (int) mask.total();
@@ -989,9 +974,16 @@ public class LineFollowerFragment extends CameraFragment {
     latencyMs = latencyMs <= 0 ? total : 0.8 * latencyMs + 0.2 * total;
   }
 
+  // Floor mapping follows the measured tilt; rebuilt only when it moved enough to matter.
+  private void updateBirdsEye(int width, int height) {
+    double tiltDeg = tilt.tiltDeg(lensFacing == CameraSelector.LENS_FACING_FRONT);
+    if (birdsEye != null && Math.abs(tiltDeg - birdsEyeTiltDeg) < TILT_REBUILD_DEG) return;
+    birdsEye = new BirdsEyeMapper(width, height, BirdsEyeMapper.DEFAULT_HFOV_DEG, tiltDeg);
+    birdsEyeTiltDeg = tiltDeg;
+  }
+
   private void applySettings(LineFollowerSettings s) {
     activeSettings = s;
-    birdsEye = null;
     detector.setMode(s.mode);
     detector.setRange(s.activeRange());
     detector.setDarkLine(s.isDarkLine());
@@ -1061,23 +1053,22 @@ public class LineFollowerFragment extends CameraFragment {
     if (now - lastUiUpdateMs < UI_UPDATE_INTERVAL_MS) return;
     lastUiUpdateMs = now;
     double fps = avgFrameIntervalMs > 0 ? 1000.0 / avgFrameIntervalMs : 0;
-    String text =
-        String.format(
-            Locale.US,
-            "%dx%d  %.1f fps  %.1f ms  latency %.0f ms  line %.0f%%",
-            imageWidth,
-            imageHeight,
-            fps,
-            avgMs,
-            latencyMs,
-            lineCoverage * 100);
-    // Left and right wheel command, same scale as the other screens.
+    String speed = String.format(Locale.US, "%.0f fps  %.0f ms", fps, avgMs);
+    String resolution = String.format(Locale.US, "%dx%d", imageWidth, imageHeight);
+    double latency = latencyMs;
+    double coveragePct = lineCoverage * 100;
+    // Left and right wheel command, same scale as the other screens; stars when not connected.
     String control =
-        String.format(Locale.US, "%.0f,%.0f", vehicle.getLeftSpeed(), vehicle.getRightSpeed());
+        isConnected()
+            ? String.format(Locale.US, "%.0f,%.0f", vehicle.getLeftSpeed(), vehicle.getRightSpeed())
+            : null;
     postToUi(
         () -> {
-          binding.frameInfo.setText(text);
-          binding.controlInfo.setText(control);
+          binding.inferenceInfo.setText(speed);
+          binding.inputResolution.setText(resolution);
+          binding.signalInfo.setText(
+              getString(R.string.line_follower_signal, latency, coveragePct));
+          binding.controlInfo.setText(control != null ? control : getString(R.string.control_info));
         });
   }
 

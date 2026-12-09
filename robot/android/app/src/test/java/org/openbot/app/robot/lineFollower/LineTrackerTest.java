@@ -20,7 +20,7 @@ public class LineTrackerTest {
   public void setUp() {
     tracker = new LineTracker();
     c = new LineCandidates();
-    topDown = new BirdsEyeMapper(W, H, 65, 0, true);
+    topDown = new BirdsEyeMapper(W, H, 65, 90);
   }
 
   /** One blob per ROI at the given x; NaN means no blob in that ROI. */

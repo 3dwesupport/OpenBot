@@ -156,12 +156,11 @@
     <string name="line_follower_opencv_failed">OpenCV लोड नहीं हो सका</string>
     <string name="line_follower_detection">पहचान</string>
     <string name="line_follower_line_colour">लाइन का रंग</string>
+    <string name="line_follower_signal">विलंबता %1$.0f ms  ·  लाइन %2$.0f%%</string>
     <string name="line_follower_custom_title">अपना लाइन रंग (RGB, 0-255)</string>
     <string name="line_follower_red">लाल</string>
     <string name="line_follower_green">हरा</string>
     <string name="line_follower_blue">नीला</string>
-    <string name="line_follower_camera_view">कैमरा</string>
-    <string name="line_follower_tilt">झुकाव</string>
     <string name="line_follower_show_mask">मास्क दिखाएँ</string>
     <string name="line_follower_sensitivity">संवेदनशीलता: %1$d</string>
     <string name="line_follower_start">शुरू करें</string>
@@ -204,10 +203,6 @@
         <item>नीला</item>
         <item>पीला</item>
         <item>कस्टम</item>
-    </string-array>
-    <string-array name="line_follower_camera_views">
-        <item>आगे झुका हुआ</item>
-        <item>नीचे देखता हुआ</item>
     </string-array>
     <string name="tile_point_goal_navigation">लक्ष्य नेविगेशन</string>
     <string name="tile_model_management">मॉडल प्रबंधन</string>

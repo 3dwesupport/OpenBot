@@ -156,12 +156,11 @@
     <string name="line_follower_opencv_failed">无法加载 OpenCV</string>
     <string name="line_follower_detection">检测方式</string>
     <string name="line_follower_line_colour">线条颜色</string>
+    <string name="line_follower_signal">延迟 %1$.0f ms  ·  线 %2$.0f%%</string>
     <string name="line_follower_custom_title">自定义线条颜色（RGB，0-255）</string>
     <string name="line_follower_red">红</string>
     <string name="line_follower_green">绿</string>
     <string name="line_follower_blue">蓝</string>
-    <string name="line_follower_camera_view">相机</string>
-    <string name="line_follower_tilt">倾斜</string>
     <string name="line_follower_show_mask">显示掩码</string>
     <string name="line_follower_sensitivity">灵敏度：%1$d</string>
     <string name="line_follower_start">开始</string>
@@ -204,10 +203,6 @@
         <item>蓝色</item>
         <item>黄色</item>
         <item>自定义</item>
-    </string-array>
-    <string-array name="line_follower_camera_views">
-        <item>向前倾斜</item>
-        <item>朝下</item>
     </string-array>
     <string name="tile_point_goal_navigation">目标点导航</string>
     <string name="tile_model_management">模型管理</string>

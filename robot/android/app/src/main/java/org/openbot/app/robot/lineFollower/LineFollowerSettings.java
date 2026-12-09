@@ -6,19 +6,6 @@ import java.util.List;
 
 /** All saved Line Follower settings. Plain data; copy() before handing to another thread. */
 public class LineFollowerSettings {
-  public enum CameraView {
-    TILTED_FORWARD,
-    LOOKING_DOWN;
-
-    public static CameraView fromName(String name) {
-      for (CameraView view : values()) {
-        if (view.name().equals(name)) return view;
-      }
-      return TILTED_FORWARD;
-    }
-  }
-
-  public static final int[] TILT_OPTIONS_DEG = {0, 15, 30};
   public static final int DEFAULT_SENSITIVITY = 50;
   public static final int DEFAULT_MIN_CONTOUR_AREA = 60;
   public static final int[] DEFAULT_ROI_CENTERS_PCT = {85, 65, 45};
@@ -32,8 +19,6 @@ public class LineFollowerSettings {
   public int customRgb = 0x000000;
   public int sensitivity = DEFAULT_SENSITIVITY;
   public int minContourArea = DEFAULT_MIN_CONTOUR_AREA;
-  public CameraView cameraView = CameraView.TILTED_FORWARD;
-  public int tiltDeg = 15;
   // ROI centres (bottom, middle, top) and height, in % of the image height.
   public int[] roiCentersPct = DEFAULT_ROI_CENTERS_PCT.clone();
   public int roiHeightPct = DEFAULT_ROI_HEIGHT_PCT;
@@ -187,23 +172,6 @@ public class LineFollowerSettings {
     return Math.max(min, Math.min(max, value));
   }
 
-  public BirdsEyeMapper birdsEyeMapper(int imageWidth, int imageHeight) {
-    return new BirdsEyeMapper(
-        imageWidth,
-        imageHeight,
-        BirdsEyeMapper.DEFAULT_HFOV_DEG,
-        tiltDeg,
-        cameraView == CameraView.LOOKING_DOWN);
-  }
-
-  public static int clampTilt(int tiltDeg) {
-    int best = TILT_OPTIONS_DEG[0];
-    for (int option : TILT_OPTIONS_DEG) {
-      if (Math.abs(option - tiltDeg) < Math.abs(best - tiltDeg)) best = option;
-    }
-    return best;
-  }
-
   public LineFollowerSettings copy() {
     LineFollowerSettings c = new LineFollowerSettings();
     c.mode = mode;
@@ -211,8 +179,6 @@ public class LineFollowerSettings {
     c.customRgb = customRgb;
     c.sensitivity = sensitivity;
     c.minContourArea = minContourArea;
-    c.cameraView = cameraView;
-    c.tiltDeg = tiltDeg;
     c.roiCentersPct = roiCentersPct.clone();
     c.roiHeightPct = roiHeightPct;
     c.kAngle = kAngle;

@@ -49,8 +49,6 @@ public class SharedPreferencesManager {
   private static final String LF_PRESET = "LINE_FOLLOWER_PRESET";
   private static final String LF_SENSITIVITY = "LINE_FOLLOWER_SENSITIVITY";
   private static final String LF_MIN_AREA = "LINE_FOLLOWER_MIN_AREA";
-  private static final String LF_CAMERA_VIEW = "LINE_FOLLOWER_CAMERA_VIEW";
-  private static final String LF_TILT = "LINE_FOLLOWER_TILT";
   private static final String LF_ROIS = "LINE_FOLLOWER_ROIS";
   private static final String LF_STEERING = "LINE_FOLLOWER_STEERING";
 
@@ -235,10 +233,6 @@ public class SharedPreferencesManager {
     if (s.preset == ColorPreset.CUSTOM) s.preset = ColorPreset.BLACK;
     s.sensitivity = preferences.getInt(LF_SENSITIVITY, s.sensitivity);
     s.minContourArea = preferences.getInt(LF_MIN_AREA, s.minContourArea);
-    s.cameraView =
-        LineFollowerSettings.CameraView.fromName(
-            preferences.getString(LF_CAMERA_VIEW, s.cameraView.name()));
-    s.tiltDeg = LineFollowerSettings.clampTilt(preferences.getInt(LF_TILT, s.tiltDeg));
     s.roiFromCsv(preferences.getString(LF_ROIS, null));
     s.steeringFromCsv(preferences.getString(LF_STEERING, null));
     return s;
@@ -251,8 +245,6 @@ public class SharedPreferencesManager {
         .putString(LF_PRESET, s.preset.name())
         .putInt(LF_SENSITIVITY, s.sensitivity)
         .putInt(LF_MIN_AREA, s.minContourArea)
-        .putString(LF_CAMERA_VIEW, s.cameraView.name())
-        .putInt(LF_TILT, s.tiltDeg)
         .putString(LF_ROIS, s.roiToCsv())
         .putString(LF_STEERING, s.steeringToCsv())
         .apply();

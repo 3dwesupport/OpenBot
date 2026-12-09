@@ -156,12 +156,11 @@
     <string name="line_follower_opencv_failed">No se pudo cargar OpenCV</string>
     <string name="line_follower_detection">Detección</string>
     <string name="line_follower_line_colour">Color de línea</string>
+    <string name="line_follower_signal">Latencia %1$.0f ms  ·  Línea %2$.0f%%</string>
     <string name="line_follower_custom_title">Color de línea propio (RGB, 0-255)</string>
     <string name="line_follower_red">Rojo</string>
     <string name="line_follower_green">Verde</string>
     <string name="line_follower_blue">Azul</string>
-    <string name="line_follower_camera_view">Cámara</string>
-    <string name="line_follower_tilt">Inclinación</string>
     <string name="line_follower_show_mask">Mostrar máscara</string>
     <string name="line_follower_sensitivity">Sensibilidad: %1$d</string>
     <string name="line_follower_start">Iniciar</string>
@@ -204,10 +203,6 @@
         <item>Azul</item>
         <item>Amarillo</item>
         <item>Personalizado</item>
-    </string-array>
-    <string-array name="line_follower_camera_views">
-        <item>Inclinada hacia delante</item>
-        <item>Mirando hacia abajo</item>
     </string-array>
     <string name="tile_point_goal_navigation">Navegación al objetivo</string>
     <string name="tile_model_management">Gestión de modelos</string>

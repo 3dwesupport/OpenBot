@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="24dp"
-            android:paddingBottom="16dp">
+            android:paddingBottom="8dp">
 
             <View
                 android:layout_width="48dp"
@@ -49,7 +49,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -69,6 +69,17 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:button="@drawable/ble_toggle" />
+
+                <ImageView
+                    android:id="@+id/cameraToggle"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="16dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="@string/camera"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_cameraswitch"
+                    app:tint="@color/openBotBlue" />
             </LinearLayout>
 
             <LinearLayout
@@ -77,39 +88,39 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <TextView
-                android:id="@+id/frameInfo"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/time_fps"
-                android:textColor="@android:color/black" />
-
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
+                android:layout_height="42dp"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:paddingVertical="12dp"
+                    android:paddingStart="8dp"
                     android:text="@string/line_follower_detection"
                     android:textColor="@android:color/black" />
 
                 <Spinner
                     android:id="@+id/modeSpinner"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1.2"
-                    android:entries="@array/line_follower_modes" />
+                    android:layout_height="match_parent"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:paddingVertical="12dp"
                     android:paddingStart="8dp"
                     android:text="@string/line_follower_line_colour"
                     android:textColor="@android:color/black" />
@@ -117,65 +128,74 @@
                 <org.openbot.app.robot.lineFollower.ReselectSpinner
                     android:id="@+id/colourSpinner"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1.2" />
+                    android:layout_height="match_parent"
+                    android:layout_weight="1" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
+                android:layout_height="42dp"
                 android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/line_follower_camera_view"
+                    android:layout_height="match_parent"
+                    android:layout_weight="0.8"
+                    android:gravity="center_vertical"
+                    android:paddingVertical="12dp"
+                    android:paddingStart="8dp"
+                    android:text="@string/inference"
                     android:textColor="@android:color/black" />
 
-                <Spinner
-                    android:id="@+id/cameraViewSpinner"
+                <TextView
+                    android:id="@+id/inferenceInfo"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1.2"
-                    android:entries="@array/line_follower_camera_views" />
+                    android:gravity="center_vertical|start"
+                    android:paddingHorizontal="8dp"
+                    android:text="@string/time_fps"
+                    android:textColor="@android:color/black" />
 
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:text="@string/line_follower_tilt"
+                    android:gravity="start|center_vertical"
+                    android:text="@string/input"
                     android:textColor="@android:color/black" />
 
-                <Spinner
-                    android:id="@+id/tiltSpinner"
+                <TextView
+                    android:id="@+id/inputResolution"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1.2" />
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="start|center_vertical"
+                    android:textColor="@android:color/black"
+                    tools:text="480x864" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_height="42dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <CheckBox
                     android:id="@+id/showMask"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
                     android:text="@string/line_follower_show_mask" />
-            </LinearLayout>
 
-            <CheckBox
-                android:id="@+id/advancedToggle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/line_follower_advanced" />
+                <CheckBox
+                    android:id="@+id/advancedToggle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/line_follower_advanced" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/advancedContainer"
@@ -183,6 +203,14 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/signalInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@android:color/black"
+                    tools:text="Latency 95 ms  ·  Line 6%" />
 
                 <TextView
                     android:id="@+id/sensitivityLabel"
@@ -216,7 +244,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="-8dp"
-                android:layout_marginTop="16dp">
+                android:layout_marginTop="8dp">
 
             <ImageButton
                 android:id="@+id/startButton"

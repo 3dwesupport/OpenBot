@@ -156,12 +156,11 @@
     <string name="line_follower_opencv_failed">OpenCV를 불러올 수 없습니다</string>
     <string name="line_follower_detection">인식 방식</string>
     <string name="line_follower_line_colour">선 색상</string>
+    <string name="line_follower_signal">지연 %1$.0f ms  ·  선 %2$.0f%%</string>
     <string name="line_follower_custom_title">사용자 선 색상 (RGB, 0-255)</string>
     <string name="line_follower_red">빨강</string>
     <string name="line_follower_green">초록</string>
     <string name="line_follower_blue">파랑</string>
-    <string name="line_follower_camera_view">카메라</string>
-    <string name="line_follower_tilt">기울기</string>
     <string name="line_follower_show_mask">마스크 보기</string>
     <string name="line_follower_sensitivity">민감도: %1$d</string>
     <string name="line_follower_start">시작</string>
@@ -204,10 +203,6 @@
         <item>파랑</item>
         <item>노랑</item>
         <item>사용자 지정</item>
-    </string-array>
-    <string-array name="line_follower_camera_views">
-        <item>앞으로 기울임</item>
-        <item>아래를 향함</item>
     </string-array>
     <string name="tile_point_goal_navigation">목표 내비게이션</string>
     <string name="tile_model_management">모델 관리</string>

@@ -35,11 +35,4 @@ public class LineFollowerSettingsTest {
     c.sensitivity = 90;
     assertEquals(LineFollowerSettings.DEFAULT_SENSITIVITY, s.sensitivity);
   }
-
-  @Test
-  public void clampTilt_picksNearestOption() {
-    assertEquals(0, LineFollowerSettings.clampTilt(-10));
-    assertEquals(15, LineFollowerSettings.clampTilt(20));
-    assertEquals(30, LineFollowerSettings.clampTilt(90));
-  }
 }
