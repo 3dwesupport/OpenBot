@@ -249,6 +249,18 @@ public class LineFollowerControllerTest {
   }
 
   @Test
+  public void cornerAhead_slowsDownSmoothly() {
+    startRunning();
+    Control far = controller.onFrame(withCorner(0, 0.2, 0), 1, 0);
+    controller.onFrame(withCorner(50, 0.5, 0), 1, 50);
+    Control near = controller.onFrame(withCorner(100, 0.6, 0), 1, 100);
+    assertEquals(LineFollowerState.TRACKING, controller.getState());
+    assertTrue(near.getLeft() < far.getLeft());
+    assertEquals(1, LineFollowerController.cornerBrake(0.2), 1e-6);
+    assertEquals(0.5, LineFollowerController.cornerBrake(0.65), 1e-6);
+  }
+
+  @Test
   public void cornerPassedUnderCamera_turnsAtOnce() {
     startRunning();
     controller.onFrame(withCorner(0, 0.5, 0), 1, 0);

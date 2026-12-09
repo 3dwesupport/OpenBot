@@ -98,7 +98,7 @@ public class FeatureList {
             OBJECT_NAV, R.string.tile_object_nav, R.drawable.ic_person_search, "#E7CE88"));
     subCategories.add(
         new SubCategory(
-            LINE_FOLLOWER, R.string.tile_line_follower, R.drawable.ic_line_follower, "#6A8EAE"));
+            LINE_FOLLOWER, R.string.tile_line_follower, R.drawable.ic_line_follower, "#E8749F"));
     subCategories.add(
         new SubCategory(
             POINT_GOAL_NAVIGATION,

@@ -25,6 +25,10 @@ public class LineFollowerController {
   public static final long PIVOT_TIMEOUT_MS = 3000;
   /** Corner turn starts once the corner is this low in the picture (1 = bottom edge). */
   public static final double CORNER_TRIGGER_ROW = 0.65;
+  /** Corner this low in the picture: start slowing down. */
+  public static final double CORNER_BRAKE_ROW = 0.35;
+  /** Share of speed removed at the trigger row. */
+  public static final double CORNER_BRAKE = 0.5;
   /** Corner must be seen this many frames in a row, so one noisy frame never turns. */
   public static final int CORNER_CONFIRM_FRAMES = 3;
   /** A seen corner's turn side is kept this long, so a lost line turns the right way. */
@@ -180,16 +184,18 @@ public class LineFollowerController {
           lastCornerTurn = Math.abs(r.cornerTurnDeg);
           lastCornerMs = nowMs;
           lastCornerRow = r.cornerRowPct;
-          if (r.cornerRowPct >= CORNER_TRIGGER_ROW) return startCorner(nowMs, speedScale);
+          if (r.cornerRowPct >= CORNER_TRIGGER_ROW) {
+            return startCorner(nowMs, speedScale * (1 - CORNER_BRAKE));
+          }
         }
         // Fast robot: the corner went under the camera between frames.
         boolean cornerGone = cornerMissed >= CORNER_PASSED_FRAMES;
         if (cornerGone && cornerRecent(nowMs) && lastCornerRow >= CORNER_PASSED_ROW) {
-          return startCorner(nowMs, speedScale);
+          return startCorner(nowMs, speedScale * (1 - CORNER_BRAKE));
         }
         if (shouldPivot(r, nowMs)) return pivot(nowMs);
         if (!r.detected) return lose(nowMs, speedScale);
-        return follow(r, speedScale, nowMs);
+        return follow(r, cornerSeen ? speedScale * cornerBrake(r.cornerRowPct) : speedScale, nowMs);
       case LINE_LOST:
         if (shouldPivot(r, nowMs)) return pivot(nowMs);
         if (r.detected) return recover(r, speedScale, nowMs);
@@ -237,6 +243,12 @@ public class LineFollowerController {
       return true;
     }
     return false;
+  }
+
+  // 1 far from the corner, less as it gets closer.
+  static double cornerBrake(double rowPct) {
+    double near = (rowPct - CORNER_BRAKE_ROW) / (CORNER_TRIGGER_ROW - CORNER_BRAKE_ROW);
+    return 1 - CORNER_BRAKE * Math.max(0, Math.min(1, near));
   }
 
   private Control follow(LineTrackingResult r, double speedScale, long nowMs) {
