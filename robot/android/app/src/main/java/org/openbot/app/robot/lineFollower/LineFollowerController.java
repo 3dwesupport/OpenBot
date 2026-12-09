@@ -126,15 +126,9 @@ public class LineFollowerController {
     if (state == LineFollowerState.IDLE) state = LineFollowerState.READY;
   }
 
-  public synchronized void setCalibrating(boolean calibrating) {
-    if (state.isRunning()) return;
-    if (calibrating) state = LineFollowerState.CALIBRATING;
-    else if (state == LineFollowerState.CALIBRATING) state = LineFollowerState.READY;
-  }
-
-  /** Returns false when not allowed (camera not ready or calibrating). */
+  /** Returns false when not allowed (camera not ready). */
   public synchronized boolean start() {
-    if (state == LineFollowerState.IDLE || state == LineFollowerState.CALIBRATING) return false;
+    if (state == LineFollowerState.IDLE) return false;
     if (state.isRunning()) return true;
     steering.reset();
     steering.clearLastError();

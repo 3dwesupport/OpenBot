@@ -50,15 +50,6 @@ public class LineFollowerControllerTest {
   }
 
   @Test
-  public void cannotStartWhileCalibrating() {
-    controller.onCameraReady();
-    controller.setCalibrating(true);
-    assertFalse(controller.start());
-    controller.setCalibrating(false);
-    assertTrue(controller.start());
-  }
-
-  @Test
   public void tracking_drivesForward() {
     startRunning();
     Control c = controller.onFrame(seen(0), 1, 0);

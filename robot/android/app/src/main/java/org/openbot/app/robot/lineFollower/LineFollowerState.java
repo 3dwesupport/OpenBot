@@ -3,7 +3,6 @@ package org.openbot.app.robot.lineFollower;
 /** Line Follower states; motors may only move while running (see isRunning). */
 public enum LineFollowerState {
   IDLE,
-  CALIBRATING,
   READY,
   TRACKING,
   LINE_LOST,

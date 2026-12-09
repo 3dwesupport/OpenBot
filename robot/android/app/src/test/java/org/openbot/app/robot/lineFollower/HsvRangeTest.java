@@ -60,4 +60,42 @@ public class HsvRangeTest {
     assertEquals(
         new HsvRange(1, 2, 3, 4, 5, 6).hashCode(), new HsvRange(1, 2, 3, 4, 5, 6).hashCode());
   }
+
+  @Test
+  public void toHsv_usesOpenCvUnits() {
+    assertArrayEquals(new int[] {0, 255, 255}, HsvRange.toHsv(255, 0, 0));
+    assertArrayEquals(new int[] {60, 255, 255}, HsvRange.toHsv(0, 255, 0));
+    assertArrayEquals(new int[] {120, 255, 128}, HsvRange.toHsv(0, 0, 128));
+    assertArrayEquals(new int[] {0, 0, 0}, HsvRange.toHsv(0, 0, 0));
+  }
+
+  @Test
+  public void fromRgb_blackAndWhite_matchThePresets() {
+    assertEquals(ColorPreset.BLACK.getRange(), HsvRange.fromRgb(0, 0, 0, 50));
+    HsvRange white = HsvRange.fromRgb(255, 255, 255, 50);
+    assertTrue(white.contains(100, 20, 230));
+    assertFalse(white.contains(100, 20, 120));
+  }
+
+  @Test
+  public void fromRgb_colour_keepsItsHue() {
+    HsvRange blue = HsvRange.fromRgb(0, 0, 255, 50);
+    assertTrue(blue.contains(120, 200, 200));
+    assertFalse(blue.contains(60, 200, 200));
+    // Red sits at hue 0, so its range wraps.
+    assertTrue(HsvRange.fromRgb(255, 0, 0, 50).wrapsHue());
+  }
+
+  @Test
+  public void fromRgb_higherSensitivity_acceptsMore() {
+    assertTrue(HsvRange.fromRgb(0, 0, 255, 100).contains(137, 200, 200));
+    assertFalse(HsvRange.fromRgb(0, 0, 255, 0).contains(137, 200, 200));
+  }
+
+  @Test
+  public void isDarkRgb_onlyLightGreyIsLight() {
+    assertTrue(HsvRange.isDarkRgb(0, 0, 0));
+    assertTrue(HsvRange.isDarkRgb(255, 255, 0));
+    assertFalse(HsvRange.isDarkRgb(255, 255, 255));
+  }
 }

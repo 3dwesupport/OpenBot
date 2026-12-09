@@ -1,9 +1,9 @@
 package org.openbot.app.robot.lineFollower;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -12,13 +12,17 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.Size;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.Spinner;
@@ -26,6 +30,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageProxy;
 import androidx.navigation.Navigation;
@@ -54,6 +59,8 @@ public class LineFollowerFragment extends CameraFragment {
   // Portrait order; CameraFragment swaps it to 320x180 in landscape (16:9 like the preview).
   private static final Size ANALYSIS_SIZE = new Size(180, 320);
   private static final long UI_UPDATE_INTERVAL_MS = 500;
+  // Yellow: the pop-up always starts with this colour.
+  private static final int[] DEFAULT_CUSTOM_RGB = {255, 255, 0};
   private static final long MASK_UPDATE_INTERVAL_MS = 200;
   private static final long WATCHDOG_INTERVAL_MS = 100;
   private static final long LOW_FPS_STOP_MS = 1000;
@@ -70,13 +77,12 @@ public class LineFollowerFragment extends CameraFragment {
 
   // UI thread state.
   private LineFollowerSettings settings;
-  private boolean calibrating;
   private boolean updatingUi;
   private final List<Slider> sliders = new ArrayList<>();
+  private ColourAdapter colourAdapter;
 
   // Handed from the UI thread to the camera thread.
   private final AtomicReference<LineFollowerSettings> pendingSettings = new AtomicReference<>();
-  private final AtomicReference<float[]> pendingTap = new AtomicReference<>();
   private volatile boolean showMask;
   private volatile boolean resetTrackerRequested;
   private volatile int imageWidth;
@@ -154,10 +160,7 @@ public class LineFollowerFragment extends CameraFragment {
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    binding.opencvStatus.setText(
-        openCvReady
-            ? getString(R.string.line_follower_opencv_ready, Core.VERSION)
-            : getString(R.string.line_follower_opencv_failed));
+    if (!openCvReady) toast(R.string.line_follower_opencv_failed);
     setupConnectionToggles();
 
     settings = preferencesManager.getLineFollowerSettings();
@@ -166,7 +169,6 @@ public class LineFollowerFragment extends CameraFragment {
     setupDriveUi();
     setupSettingsUi();
     setupAdvancedUi();
-    showCalibrationStatus(false);
     pushSettings();
     updateStateUi();
 
@@ -202,6 +204,7 @@ public class LineFollowerFragment extends CameraFragment {
     binding.startButton.setOnClickListener(v -> startRobot());
     binding.pauseButton.setOnClickListener(v -> stopRobot(StopReason.PAUSED));
     binding.stopButton.setOnClickListener(v -> stopRobot(StopReason.USER));
+    binding.speedInfo.setText(getString(R.string.speedInfo, "---,---"));
 
     LinearLayout drive = binding.driveContainer;
     addSlider(
@@ -233,10 +236,7 @@ public class LineFollowerFragment extends CameraFragment {
       started = controller.start();
     }
     if (!started) {
-      toast(
-          calibrating
-              ? R.string.line_follower_finish_calibration
-              : R.string.line_follower_camera_not_ready);
+      toast(R.string.line_follower_camera_not_ready);
       return;
     }
     lowFpsSinceMs = 0;
@@ -293,7 +293,15 @@ public class LineFollowerFragment extends CameraFragment {
   }
 
   @Override
-  protected void processUSBData(String data) {}
+  protected void processUSBData(String data) {
+    if (vehicle == null || binding == null) return;
+    // Measured wheel speed, live like the other screens.
+    binding.speedInfo.setText(
+        getString(
+            R.string.speedInfo,
+            String.format(
+                Locale.US, "%3.0f,%3.0f", vehicle.getLeftWheelRpm(), vehicle.getRightWheelRpm())));
+  }
 
   private final Runnable watchdog =
       new Runnable() {
@@ -310,10 +318,6 @@ public class LineFollowerFragment extends CameraFragment {
             emitNetworkStatus(false);
             updateStateUi();
           }
-          binding.connectionText.setText(
-              isConnected()
-                  ? R.string.line_follower_robot_connected
-                  : R.string.line_follower_robot_not_connected);
           mainHandler.postDelayed(this, WATCHDOG_INTERVAL_MS);
         }
       };
@@ -321,22 +325,29 @@ public class LineFollowerFragment extends CameraFragment {
   private void updateStateUi() {
     if (binding == null) return;
     LineFollowerState state = controller.getState();
+    setButtonEnabled(binding.startButton, !state.isRunning());
+    setButtonEnabled(binding.pauseButton, state.isRunning());
+  }
+
+  // State name, plus why it stopped; shown on the camera view.
+  private String stateText(LineFollowerState state) {
     String text = getString(stateLabel(state));
     StopReason reason = controller.getStopReason();
     if ((state == LineFollowerState.STOPPED || state == LineFollowerState.ERROR)
         && reason != StopReason.NONE) {
       text += " · " + getString(reasonLabel(reason));
     }
-    binding.stateText.setText(text);
-    binding.startButton.setEnabled(!state.isRunning());
-    binding.pauseButton.setEnabled(state.isRunning());
-    binding.calibrateButton.setEnabled(!state.isRunning());
+    return text;
+  }
+
+  // Round buttons do not grey out on their own, so fade them when disabled.
+  private static void setButtonEnabled(View button, boolean enabled) {
+    button.setEnabled(enabled);
+    button.setAlpha(enabled ? 1f : 0.4f);
   }
 
   private static int stateLabel(LineFollowerState state) {
     switch (state) {
-      case CALIBRATING:
-        return R.string.line_follower_state_calibrating;
       case READY:
         return R.string.line_follower_state_ready;
       case TRACKING:
@@ -397,7 +408,6 @@ public class LineFollowerFragment extends CameraFragment {
 
   // ---- Setup section ----
 
-  @SuppressLint("ClickableViewAccessibility")
   private void setupSettingsUi() {
     binding.modeSpinner.setSelection(settings.mode.ordinal());
     onSelected(
@@ -407,14 +417,26 @@ public class LineFollowerFragment extends CameraFragment {
           pushSettings();
         });
 
-    binding.colourSpinner.setSelection(settings.preset.ordinal());
+    colourAdapter = new ColourAdapter();
+    binding.colourSpinner.setAdapter(colourAdapter);
+    binding.colourSpinner.setSelection(settings.preset.ordinal(), false);
     onSelected(
         binding.colourSpinner,
         position -> {
           ColorPreset preset = ColorPreset.values()[position];
           if (preset == settings.preset) return;
+          if (preset == ColorPreset.CUSTOM) {
+            showRgbDialog();
+            return;
+          }
           settings.preset = preset;
+          colourAdapter.notifyDataSetChanged();
           pushSettings();
+        });
+    // Picking Custom again opens the pop-up to change the colour.
+    binding.colourSpinner.setOnReselectedListener(
+        position -> {
+          if (position == ColorPreset.CUSTOM.ordinal()) showRgbDialog();
         });
 
     binding.cameraViewSpinner.setSelection(settings.cameraView.ordinal());
@@ -451,9 +473,6 @@ public class LineFollowerFragment extends CameraFragment {
         progress -> {
           settings.sensitivity = progress;
           binding.sensitivityLabel.setText(getString(R.string.line_follower_sensitivity, progress));
-          if (settings.preset == ColorPreset.CUSTOM && settings.isCalibrated()) {
-            settings.applyCalibration();
-          }
           pushSettings();
         });
 
@@ -462,27 +481,6 @@ public class LineFollowerFragment extends CameraFragment {
           showMask = checked;
           binding.maskPreview.setVisibility(checked ? View.VISIBLE : View.GONE);
         });
-
-    binding.calibrateButton.setOnClickListener(
-        v -> {
-          calibrating = true;
-          controller.setCalibrating(true);
-          binding.calibrationStatus.setText(R.string.line_follower_calibrate_hint);
-          updateStateUi();
-        });
-    binding.touchLayer.setOnTouchListener(
-        (v, event) -> {
-          if (!calibrating || event.getAction() != MotionEvent.ACTION_UP) return calibrating;
-          onCalibrationTap(event.getX(), event.getY());
-          return true;
-        });
-
-    binding.saveButton.setOnClickListener(
-        v -> {
-          preferencesManager.setLineFollowerSettings(settings);
-          showCalibrationStatus(false);
-          toast(R.string.line_follower_saved);
-        });
   }
 
   private PreviewMapper previewMapper() {
@@ -490,58 +488,142 @@ public class LineFollowerFragment extends CameraFragment {
     boolean fitStart = ImageUtils.getScreenOrientation(requireActivity()) % 180 != 90;
     boolean mirrored = lensFacing == CameraSelector.LENS_FACING_FRONT;
     return new PreviewMapper(
-        binding.touchLayer.getWidth(),
-        binding.touchLayer.getHeight(),
+        binding.lineOverlay.getWidth(),
+        binding.lineOverlay.getHeight(),
         imageWidth,
         imageHeight,
         fitStart,
         mirrored);
   }
 
-  private void onCalibrationTap(float viewX, float viewY) {
-    PreviewMapper mapper = previewMapper();
-    if (mapper == null) return;
-    float[] point = mapper.viewToImage(viewX, viewY);
-    if (point == null) {
-      binding.calibrationStatus.setText(R.string.line_follower_tap_on_picture);
-      return;
+  // Pop-up to pick the custom line colour with a picker or R, G, B (0-255); starts at yellow.
+  private void showRgbDialog() {
+    Context context = requireContext();
+    LinearLayout layout = new LinearLayout(context);
+    layout.setOrientation(LinearLayout.VERTICAL);
+    int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+    layout.setPadding(pad, pad, pad, 0);
+    View preview = new View(context);
+    layout.addView(
+        preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, pad * 3));
+    ColorPickerView picker = new ColorPickerView(context);
+    LinearLayout.LayoutParams pickerParams =
+        new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    pickerParams.topMargin = pad / 2;
+    layout.addView(picker, pickerParams);
+    LinearLayout fields = new LinearLayout(context);
+    layout.addView(fields);
+    int[] hints = {
+      R.string.line_follower_red, R.string.line_follower_green, R.string.line_follower_blue
+    };
+    EditText[] inputs = new EditText[3];
+    for (int i = 0; i < 3; i++) {
+      EditText input = new EditText(context);
+      input.setInputType(InputType.TYPE_CLASS_NUMBER);
+      input.setFilters(new InputFilter[] {new InputFilter.LengthFilter(3)});
+      input.setHint(hints[i]);
+      input.setText(String.valueOf(DEFAULT_CUSTOM_RGB[i]));
+      fields.addView(
+          input, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+      inputs[i] = input;
     }
-    pendingTap.set(point);
+    Runnable update =
+        () -> preview.setBackgroundColor(Color.rgb(rgb(inputs[0]), rgb(inputs[1]), rgb(inputs[2])));
+    boolean[] fromPicker = {false};
+    for (EditText input : inputs) {
+      input.addTextChangedListener(
+          new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence t, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence t, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable e) {
+              update.run();
+              if (!fromPicker[0])
+                picker.setColor(Color.rgb(rgb(inputs[0]), rgb(inputs[1]), rgb(inputs[2])));
+            }
+          });
+    }
+    // Moving the picker fills the R, G, B boxes at once.
+    picker.setOnColorChangedListener(
+        color -> {
+          fromPicker[0] = true;
+          inputs[0].setText(String.valueOf(Color.red(color)));
+          inputs[1].setText(String.valueOf(Color.green(color)));
+          inputs[2].setText(String.valueOf(Color.blue(color)));
+          fromPicker[0] = false;
+        });
+    update.run();
+    picker.setColor(Color.rgb(DEFAULT_CUSTOM_RGB[0], DEFAULT_CUSTOM_RGB[1], DEFAULT_CUSTOM_RGB[2]));
+    new AlertDialog.Builder(context)
+        .setTitle(R.string.line_follower_custom_title)
+        .setView(layout)
+        .setPositiveButton(
+            android.R.string.ok,
+            (d, w) -> {
+              settings.setCustomRgb(rgb(inputs[0]), rgb(inputs[1]), rgb(inputs[2]));
+              settings.preset = ColorPreset.CUSTOM;
+              colourAdapter.notifyDataSetChanged();
+              pushSettings();
+            })
+        .setNegativeButton(android.R.string.cancel, null)
+        // Cancel keeps the colour picked before.
+        .setOnDismissListener(
+            d -> binding.colourSpinner.setSelection(settings.preset.ordinal(), false))
+        .show();
   }
 
-  /** Called on the UI thread with samples taken on the camera thread. */
-  private void onSamples(HsvSampler.Samples samples) {
-    if (samples == null) {
-      binding.calibrationStatus.setText(R.string.line_follower_sample_failed);
-      return;
+  // Number typed in a field, kept inside 0-255; empty counts as 0.
+  private static int rgb(EditText input) {
+    try {
+      return Math.max(0, Math.min(255, Integer.parseInt(input.getText().toString())));
+    } catch (NumberFormatException e) {
+      return 0;
     }
-    HsvCalibrator.Result result =
-        HsvCalibrator.calibrate(samples.line, samples.floor, settings.sensitivity);
-    if (!result.isUsable()) {
-      binding.calibrationStatus.setText(
-          getString(R.string.line_follower_calibration_failed, result.separation));
-      return;
-    }
-    calibrating = false;
-    controller.setCalibrating(false);
-    settings.lineSample = samples.line;
-    settings.floorSample = samples.floor;
-    settings.applyCalibration();
-    binding.colourSpinner.setSelection(ColorPreset.CUSTOM.ordinal());
-    pushSettings();
-    showCalibrationStatus(true);
-    binding.showMask.setChecked(true);
-    updateStateUi();
   }
 
-  private void showCalibrationStatus(boolean unsaved) {
-    if (!settings.isCalibrated()) {
-      binding.calibrationStatus.setText(R.string.line_follower_not_calibrated);
-      return;
+  // Line colour names; Custom shows a filled circle in its colour only while it is picked.
+  private final class ColourAdapter extends ArrayAdapter<CharSequence> {
+    ColourAdapter() {
+      super(
+          requireContext(),
+          android.R.layout.simple_spinner_item,
+          getResources().getTextArray(R.array.line_follower_colours));
+      setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
     }
-    int text =
-        unsaved ? R.string.line_follower_calibrated_unsaved : R.string.line_follower_calibrated;
-    binding.calibrationStatus.setText(getString(text, settings.customRange.toString()));
+
+    @NonNull
+    @Override
+    public View getView(int position, View convertView, @NonNull ViewGroup parent) {
+      return withDot(super.getView(position, convertView, parent), position);
+    }
+
+    @Override
+    public View getDropDownView(int position, View convertView, @NonNull ViewGroup parent) {
+      return withDot(super.getDropDownView(position, convertView, parent), position);
+    }
+
+    private View withDot(View view, int position) {
+      TextView text = (TextView) view;
+      GradientDrawable dot = null;
+      if (position == ColorPreset.CUSTOM.ordinal() && settings.preset == ColorPreset.CUSTOM) {
+        float density = getResources().getDisplayMetrics().density;
+        int size = Math.round(14 * density);
+        dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(Color.rgb(settings.red(), settings.green(), settings.blue()));
+        // Thin grey ring so a white circle still shows.
+        dot.setStroke(Math.max(1, Math.round(density)), Color.GRAY);
+        dot.setSize(size, size);
+        text.setCompoundDrawablePadding(Math.round(8 * density));
+      }
+      text.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+      return text;
+    }
   }
 
   // ---- Advanced section ----
@@ -594,9 +676,6 @@ public class LineFollowerFragment extends CameraFragment {
           settings.roiCentersPct = d.roiCentersPct.clone();
           settings.roiHeightPct = d.roiHeightPct;
           settings.sensitivity = d.sensitivity;
-          if (settings.preset == ColorPreset.CUSTOM && settings.isCalibrated()) {
-            settings.applyCalibration();
-          }
           binding.sensitivitySeek.setProgress(d.sensitivity);
           binding.sensitivityLabel.setText(
               getString(R.string.line_follower_sensitivity, d.sensitivity));
@@ -692,6 +771,8 @@ public class LineFollowerFragment extends CameraFragment {
   private void pushSettings() {
     settings.clampSteering();
     pendingSettings.set(settings.copy());
+    // Every change is kept right away, so there is no Save button.
+    preferencesManager.setLineFollowerSettings(settings);
   }
 
   // ---- Lifecycle ----
@@ -769,8 +850,6 @@ public class LineFollowerFragment extends CameraFragment {
     int rotation = imageProxy.getImageInfo().getRotationDegrees();
     long sensorNs = imageProxy.getImageInfo().getTimestamp();
     Bitmap maskToShow = null;
-    HsvSampler.Samples samples = null;
-    boolean sampled = false;
     LineTrackingResult result;
     double motion;
     synchronized (frameLock) {
@@ -792,12 +871,6 @@ public class LineFollowerFragment extends CameraFragment {
       if (resetTrackerRequested) {
         resetTrackerRequested = false;
         tracker.reset();
-      }
-
-      float[] tap = pendingTap.getAndSet(null);
-      if (tap != null) {
-        samples = HsvSampler.sample(frame, Math.round(tap[0]), Math.round(tap[1]));
-        sampled = true;
       }
 
       Mat mask = detector.detect(frame);
@@ -822,7 +895,6 @@ public class LineFollowerFragment extends CameraFragment {
     drive(result, motion, now, frameStartNs, sensorNs);
     lastProcessedMs = now;
 
-    if (sampled) postToUi(samplesResult(samples));
     if (maskToShow != null) {
       Bitmap shown = maskToShow;
       postToUi(() -> binding.maskPreview.setImageBitmap(shown));
@@ -917,10 +989,6 @@ public class LineFollowerFragment extends CameraFragment {
     latencyMs = latencyMs <= 0 ? total : 0.8 * latencyMs + 0.2 * total;
   }
 
-  private Runnable samplesResult(HsvSampler.Samples samples) {
-    return () -> onSamples(samples);
-  }
-
   private void applySettings(LineFollowerSettings s) {
     activeSettings = s;
     birdsEye = null;
@@ -966,7 +1034,7 @@ public class LineFollowerFragment extends CameraFragment {
     postToUi(
         () -> {
           LineFollowerState state = controller.getState();
-          String status = getString(stateLabel(state));
+          String status = stateText(state);
           if (result.detected) {
             status +=
                 String.format(
@@ -993,20 +1061,24 @@ public class LineFollowerFragment extends CameraFragment {
     if (now - lastUiUpdateMs < UI_UPDATE_INTERVAL_MS) return;
     lastUiUpdateMs = now;
     double fps = avgFrameIntervalMs > 0 ? 1000.0 / avgFrameIntervalMs : 0;
-    Control c = lastCommand;
     String text =
         String.format(
             Locale.US,
-            "%dx%d  %.1f fps  %.1f ms  latency %.0f ms  line %.0f%%  L %.2f R %.2f",
+            "%dx%d  %.1f fps  %.1f ms  latency %.0f ms  line %.0f%%",
             imageWidth,
             imageHeight,
             fps,
             avgMs,
             latencyMs,
-            lineCoverage * 100,
-            c.getLeft(),
-            c.getRight());
-    postToUi(() -> binding.frameInfo.setText(text));
+            lineCoverage * 100);
+    // Left and right wheel command, same scale as the other screens.
+    String control =
+        String.format(Locale.US, "%.0f,%.0f", vehicle.getLeftSpeed(), vehicle.getRightSpeed());
+    postToUi(
+        () -> {
+          binding.frameInfo.setText(text);
+          binding.controlInfo.setText(control);
+        });
   }
 
   private void postToUi(Runnable action) {

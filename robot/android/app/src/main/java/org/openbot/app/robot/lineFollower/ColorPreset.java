@@ -1,6 +1,6 @@
 package org.openbot.app.robot.lineFollower;
 
-/** Default HSV ranges per line colour; CUSTOM starts from black and is set by calibration. */
+/** Default HSV ranges per line colour; CUSTOM comes from the RGB colour the user enters. */
 public enum ColorPreset {
   BLACK(new HsvRange(0, 179, 0, 255, 0, 70)),
   WHITE(new HsvRange(0, 179, 0, 50, 180, 255)),
@@ -8,7 +8,8 @@ public enum ColorPreset {
   GREEN(new HsvRange(40, 85, 80, 255, 50, 255)),
   BLUE(new HsvRange(95, 130, 80, 255, 50, 255)),
   YELLOW(new HsvRange(20, 35, 100, 255, 100, 255)),
-  CUSTOM(new HsvRange(0, 179, 0, 255, 0, 70));
+  // No fixed range: it is made from the RGB colour the user enters.
+  CUSTOM(null);
 
   private final HsvRange range;
 
@@ -16,6 +17,7 @@ public enum ColorPreset {
     this.range = range;
   }
 
+  /** Null for CUSTOM; use LineFollowerSettings.activeRange() instead. */
   public HsvRange getRange() {
     return range;
   }

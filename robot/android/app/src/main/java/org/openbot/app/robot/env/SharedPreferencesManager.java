@@ -9,8 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.openbot.app.robot.lineFollower.ColorPreset;
 import org.openbot.app.robot.lineFollower.DetectionMode;
-import org.openbot.app.robot.lineFollower.HsvRange;
-import org.openbot.app.robot.lineFollower.HsvStats;
 import org.openbot.app.robot.lineFollower.LineFollowerSettings;
 import org.openbot.app.robot.projects.ProjectsDataInObject;
 import org.openbot.app.robot.tflite.Network;
@@ -49,15 +47,12 @@ public class SharedPreferencesManager {
   private static final String PROJECTS_LIST = "PROJECTS_LIST";
   private static final String LF_MODE = "LINE_FOLLOWER_MODE";
   private static final String LF_PRESET = "LINE_FOLLOWER_PRESET";
-  private static final String LF_CUSTOM_RANGE = "LINE_FOLLOWER_CUSTOM_RANGE";
   private static final String LF_SENSITIVITY = "LINE_FOLLOWER_SENSITIVITY";
   private static final String LF_MIN_AREA = "LINE_FOLLOWER_MIN_AREA";
   private static final String LF_CAMERA_VIEW = "LINE_FOLLOWER_CAMERA_VIEW";
   private static final String LF_TILT = "LINE_FOLLOWER_TILT";
   private static final String LF_ROIS = "LINE_FOLLOWER_ROIS";
   private static final String LF_STEERING = "LINE_FOLLOWER_STEERING";
-  private static final String LF_LINE_SAMPLE = "LINE_FOLLOWER_LINE_SAMPLE";
-  private static final String LF_FLOOR_SAMPLE = "LINE_FOLLOWER_FLOOR_SAMPLE";
 
   private final SharedPreferences preferences;
 
@@ -236,8 +231,8 @@ public class SharedPreferencesManager {
     LineFollowerSettings s = new LineFollowerSettings();
     s.mode = DetectionMode.fromName(preferences.getString(LF_MODE, s.mode.name()));
     s.preset = ColorPreset.fromName(preferences.getString(LF_PRESET, s.preset.name()));
-    HsvRange custom = HsvRange.fromCsv(preferences.getString(LF_CUSTOM_RANGE, null));
-    if (custom != null) s.customRange = custom;
+    // The custom colour is not kept, so Custom falls back to black.
+    if (s.preset == ColorPreset.CUSTOM) s.preset = ColorPreset.BLACK;
     s.sensitivity = preferences.getInt(LF_SENSITIVITY, s.sensitivity);
     s.minContourArea = preferences.getInt(LF_MIN_AREA, s.minContourArea);
     s.cameraView =
@@ -246,8 +241,6 @@ public class SharedPreferencesManager {
     s.tiltDeg = LineFollowerSettings.clampTilt(preferences.getInt(LF_TILT, s.tiltDeg));
     s.roiFromCsv(preferences.getString(LF_ROIS, null));
     s.steeringFromCsv(preferences.getString(LF_STEERING, null));
-    s.lineSample = HsvStats.fromCsv(preferences.getString(LF_LINE_SAMPLE, null));
-    s.floorSample = HsvStats.fromCsv(preferences.getString(LF_FLOOR_SAMPLE, null));
     return s;
   }
 
@@ -256,15 +249,12 @@ public class SharedPreferencesManager {
         .edit()
         .putString(LF_MODE, s.mode.name())
         .putString(LF_PRESET, s.preset.name())
-        .putString(LF_CUSTOM_RANGE, s.customRange.toCsv())
         .putInt(LF_SENSITIVITY, s.sensitivity)
         .putInt(LF_MIN_AREA, s.minContourArea)
         .putString(LF_CAMERA_VIEW, s.cameraView.name())
         .putInt(LF_TILT, s.tiltDeg)
         .putString(LF_ROIS, s.roiToCsv())
         .putString(LF_STEERING, s.steeringToCsv())
-        .putString(LF_LINE_SAMPLE, s.lineSample == null ? null : s.lineSample.toCsv())
-        .putString(LF_FLOOR_SAMPLE, s.floorSample == null ? null : s.floorSample.toCsv())
         .apply();
   }
 }

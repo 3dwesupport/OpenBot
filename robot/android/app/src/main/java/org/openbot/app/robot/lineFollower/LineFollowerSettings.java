@@ -28,7 +28,8 @@ public class LineFollowerSettings {
 
   public DetectionMode mode = DetectionMode.COLOR;
   public ColorPreset preset = ColorPreset.BLACK;
-  public HsvRange customRange = ColorPreset.CUSTOM.getRange();
+  // Custom line colour, 0xRRGGBB.
+  public int customRgb = 0x000000;
   public int sensitivity = DEFAULT_SENSITIVITY;
   public int minContourArea = DEFAULT_MIN_CONTOUR_AREA;
   public CameraView cameraView = CameraView.TILTED_FORWARD;
@@ -49,37 +50,42 @@ public class LineFollowerSettings {
   public double maxSpeed = 1.0;
   public int maxFps = 20;
 
-  // Calibration samples; null until calibrated.
-  public HsvStats lineSample;
-  public HsvStats floorSample;
-
-  public boolean isCalibrated() {
-    return lineSample != null && floorSample != null;
-  }
-
   /** HSV range used for colour mode. */
   public HsvRange activeRange() {
-    return preset == ColorPreset.CUSTOM ? customRange : preset.getRange();
+    if (preset != ColorPreset.CUSTOM) return preset.getRange();
+    return HsvRange.fromRgb(red(), green(), blue(), sensitivity);
   }
 
-  /** Line darker than the floor; from calibration when available. */
+  /** Line darker than the floor; used by contrast mode. */
   public boolean isDarkLine() {
-    if (isCalibrated()) return lineSample.meanV < floorSample.meanV;
-    return preset.isDarkLine();
+    if (preset != ColorPreset.CUSTOM) return preset.isDarkLine();
+    return HsvRange.isDarkRgb(red(), green(), blue());
   }
 
+  /** How much darker (or lighter) than the nearby floor a line pixel must be, 0-255. */
   public double contrastOffset() {
-    if (isCalibrated()) {
-      return HsvCalibrator.calibrate(lineSample, floorSample, sensitivity).contrastOffset;
-    }
-    return HsvCalibrator.defaultContrastOffset(sensitivity);
+    double s = Math.max(0, Math.min(100, sensitivity)) / 100.0;
+    return 25 - 20 * s;
   }
 
-  /** Recomputes the custom range from the saved samples, e.g. after a sensitivity change. */
-  public void applyCalibration() {
-    if (!isCalibrated()) return;
-    customRange = HsvCalibrator.calibrate(lineSample, floorSample, sensitivity).range;
-    preset = ColorPreset.CUSTOM;
+  public int red() {
+    return (customRgb >> 16) & 0xFF;
+  }
+
+  public int green() {
+    return (customRgb >> 8) & 0xFF;
+  }
+
+  public int blue() {
+    return customRgb & 0xFF;
+  }
+
+  public void setCustomRgb(int r, int g, int b) {
+    customRgb = (clampByte(r) << 16) | (clampByte(g) << 8) | clampByte(b);
+  }
+
+  private static int clampByte(int value) {
+    return Math.max(0, Math.min(255, value));
   }
 
   /** Fills the pixel rows of each ROI for an image of the given height. */
@@ -202,7 +208,7 @@ public class LineFollowerSettings {
     LineFollowerSettings c = new LineFollowerSettings();
     c.mode = mode;
     c.preset = preset;
-    c.customRange = customRange;
+    c.customRgb = customRgb;
     c.sensitivity = sensitivity;
     c.minContourArea = minContourArea;
     c.cameraView = cameraView;
@@ -218,8 +224,6 @@ public class LineFollowerSettings {
     c.minSpeed = minSpeed;
     c.maxSpeed = maxSpeed;
     c.maxFps = maxFps;
-    c.lineSample = lineSample;
-    c.floorSample = floorSample;
     return c;
   }
 }

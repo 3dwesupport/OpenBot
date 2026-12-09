@@ -21,6 +21,55 @@ public final class HsvRange {
     this.vMax = clamp(Math.max(vMin, vMax), SV_MAX);
   }
 
+  /** Saturation (0-255) below this is grey, black or white: the hue does not matter. */
+  public static final int GREY_SATURATION = 60;
+
+  /** Range around an RGB colour (0-255 each); sensitivity 0-100 widens it. */
+  public static HsvRange fromRgb(int r, int g, int b, int sensitivity) {
+    int[] hsv = toHsv(r, g, b);
+    double t = Math.max(0, Math.min(100, sensitivity)) / 100.0;
+    int h = hsv[0];
+    int sat = hsv[1];
+    int v = hsv[2];
+    if (sat < GREY_SATURATION) {
+      if (v < 128) return new HsvRange(0, H_MAX, 0, SV_MAX, 0, round(v + 40 + 60 * t));
+      return new HsvRange(0, H_MAX, 0, round(sat + 30 + 40 * t), round(v - 40 - 60 * t), SV_MAX);
+    }
+    int half = round(8 + 12 * t);
+    return new HsvRange(
+        Math.floorMod(h - half, H_MAX + 1),
+        Math.floorMod(h + half, H_MAX + 1),
+        Math.max(40, round(sat - 60 - 60 * t)),
+        SV_MAX,
+        Math.max(40, round(v - 80 - 60 * t)),
+        SV_MAX);
+  }
+
+  /** True unless the colour is a light grey or white (then the line is lighter than the floor). */
+  public static boolean isDarkRgb(int r, int g, int b) {
+    int[] hsv = toHsv(r, g, b);
+    return hsv[1] >= GREY_SATURATION || hsv[2] < 128;
+  }
+
+  /** RGB (0-255) to OpenCV HSV: H 0-179, S and V 0-255. */
+  static int[] toHsv(int r, int g, int b) {
+    int max = Math.max(r, Math.max(g, b));
+    int min = Math.min(r, Math.min(g, b));
+    int delta = max - min;
+    double deg;
+    if (delta == 0) deg = 0;
+    else if (max == r) deg = 60.0 * (g - b) / delta;
+    else if (max == g) deg = 60.0 * (b - r) / delta + 120;
+    else deg = 60.0 * (r - g) / delta + 240;
+    if (deg < 0) deg += 360;
+    int sat = max == 0 ? 0 : round(255.0 * delta / max);
+    return new int[] {round(deg / 2) % (H_MAX + 1), sat, max};
+  }
+
+  private static int round(double value) {
+    return (int) Math.round(value);
+  }
+
   public boolean wrapsHue() {
     return hMin > hMax;
   }
@@ -48,28 +97,6 @@ public final class HsvRange {
     return hueOk && s >= sMin && s <= sMax && v >= vMin && v <= vMax;
   }
 
-  public String toCsv() {
-    return hMin + "," + hMax + "," + sMin + "," + sMax + "," + vMin + "," + vMax;
-  }
-
-  /** Returns null when the text is missing or broken. */
-  public static HsvRange fromCsv(String csv) {
-    if (csv == null) return null;
-    String[] p = csv.split(",");
-    if (p.length != 6) return null;
-    try {
-      return new HsvRange(
-          Integer.parseInt(p[0]),
-          Integer.parseInt(p[1]),
-          Integer.parseInt(p[2]),
-          Integer.parseInt(p[3]),
-          Integer.parseInt(p[4]),
-          Integer.parseInt(p[5]));
-    } catch (NumberFormatException e) {
-      return null;
-    }
-  }
-
   private static int clamp(int value, int max) {
     return Math.max(0, Math.min(max, value));
   }
@@ -90,10 +117,5 @@ public final class HsvRange {
   @Override
   public int hashCode() {
     return ((((hMin * 31 + hMax) * 31 + sMin) * 31 + sMax) * 31 + vMin) * 31 + vMax;
-  }
-
-  @Override
-  public String toString() {
-    return "H " + hMin + "-" + hMax + " S " + sMin + "-" + sMax + " V " + vMin + "-" + vMax;
   }
 }
