@@ -64,6 +64,52 @@ struct Strings {
     static var confidence: String { L10n.string("confidence") }
     static var dynamicSpeed: String { L10n.string("dynamicSpeed") }
 
+    // Line Follower
+    static var lineFollowerLineColour: String { L10n.string("lineFollowerLineColour") }
+    static var lineFollowerSignal: String { L10n.string("lineFollowerSignal") }
+    static var lineFollowerCustomTitle: String { L10n.string("lineFollowerCustomTitle") }
+    static var lineFollowerRed: String { L10n.string("lineFollowerRed") }
+    static var lineFollowerGreen: String { L10n.string("lineFollowerGreen") }
+    static var lineFollowerBlue: String { L10n.string("lineFollowerBlue") }
+    static var lineFollowerShowMask: String { L10n.string("lineFollowerShowMask") }
+    static var lineFollowerSensitivity: String { L10n.string("lineFollowerSensitivity") }
+    static var lineFollowerStart: String { L10n.string("lineFollowerStart") }
+    static var lineFollowerPause: String { L10n.string("lineFollowerPause") }
+    static var lineFollowerStop: String { L10n.string("lineFollowerStop") }
+    static var lineFollowerSteering: String { L10n.string("lineFollowerSteering") }
+    static var lineFollowerAdvanced: String { L10n.string("lineFollowerAdvanced") }
+    static var lineFollowerResetDefaults: String { L10n.string("lineFollowerResetDefaults") }
+    static var lineFollowerDamping: String { L10n.string("lineFollowerDamping") }
+    static var lineFollowerMaxCorrection: String { L10n.string("lineFollowerMaxCorrection") }
+    static var lineFollowerMinSpeed: String { L10n.string("lineFollowerMinSpeed") }
+    static var lineFollowerConnectFirst: String { L10n.string("lineFollowerConnectFirst") }
+    static var lineFollowerCameraNotReady: String { L10n.string("lineFollowerCameraNotReady") }
+    static var lineFollowerStateIdle: String { L10n.string("lineFollowerStateIdle") }
+    static var lineFollowerStateReady: String { L10n.string("lineFollowerStateReady") }
+    static var lineFollowerStateTracking: String { L10n.string("lineFollowerStateTracking") }
+    static var lineFollowerStateLineLost: String { L10n.string("lineFollowerStateLineLost") }
+    static var lineFollowerStatePivoting: String { L10n.string("lineFollowerStatePivoting") }
+    static var lineFollowerStateCorner: String { L10n.string("lineFollowerStateCorner") }
+    static var lineFollowerStateRecovering: String { L10n.string("lineFollowerStateRecovering") }
+    static var lineFollowerStateStopped: String { L10n.string("lineFollowerStateStopped") }
+    static var lineFollowerStateError: String { L10n.string("lineFollowerStateError") }
+    static var lineFollowerReasonUser: String { L10n.string("lineFollowerReasonUser") }
+    static var lineFollowerReasonPaused: String { L10n.string("lineFollowerReasonPaused") }
+    static var lineFollowerReasonLineEnded: String { L10n.string("lineFollowerReasonLineEnded") }
+    static var lineFollowerReasonCamera: String { L10n.string("lineFollowerReasonCamera") }
+    static var lineFollowerReasonConnection: String { L10n.string("lineFollowerReasonConnection") }
+    static var lineFollowerReasonLowFps: String { L10n.string("lineFollowerReasonLowFps") }
+    static var lineFollowerReasonManual: String { L10n.string("lineFollowerReasonManual") }
+    static var lineFollowerReasonError: String { L10n.string("lineFollowerReasonError") }
+    static var LineFollower: String { L10n.string("LineFollower") }
+    static var lineFollowerColourBlack: String { L10n.string("lineFollowerColourBlack") }
+    static var lineFollowerColourWhite: String { L10n.string("lineFollowerColourWhite") }
+    static var lineFollowerColourRed: String { L10n.string("lineFollowerColourRed") }
+    static var lineFollowerColourGreen: String { L10n.string("lineFollowerColourGreen") }
+    static var lineFollowerColourBlue: String { L10n.string("lineFollowerColourBlue") }
+    static var lineFollowerColourYellow: String { L10n.string("lineFollowerColourYellow") }
+    static var lineFollowerColourCustom: String { L10n.string("lineFollowerColourCustom") }
+
     // Settings
     static var camera: String { L10n.string("camera") }
     static var microphone: String { L10n.string("microphone") }
@@ -100,6 +146,7 @@ struct Strings {
     static let ScreenControllerMapping: String = "controllerMapping"
     static let AutopilotFragment: String = "AutopilotFragment"
     static let ObjectTrackingFragment: String = "ObjectTrackingFragment"
+    static let LineFollowerFragment: String = "LineFollowerFragment"
     static let ScreenModelManagement: String = "ScreenModelManagement"
     static let ScreenBottomSheet: String = "ScreenBottomSheet"
     static let ScreenRobotInfo: String = "ScreenRobotInfo"

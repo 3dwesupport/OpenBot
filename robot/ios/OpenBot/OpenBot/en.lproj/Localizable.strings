@@ -212,3 +212,49 @@
 
 /* Sign-in without the project's Firebase configuration */
 "firebaseNotConfigured" = "Google sign-in isn't set up in this build. It needs the project's own Firebase configuration (GoogleService-Info.plist).";
+
+/* Line Follower */
+"LineFollower" = "Line Follower";
+"lineFollowerLineColour" = "Line colour";
+"lineFollowerSignal" = "Latency %1$.0f ms  ·  Line %2$.0f%%";
+"lineFollowerCustomTitle" = "Custom line colour (RGB, 0-255)";
+"lineFollowerRed" = "Red";
+"lineFollowerGreen" = "Green";
+"lineFollowerBlue" = "Blue";
+"lineFollowerShowMask" = "Show mask";
+"lineFollowerSensitivity" = "Sensitivity: %1$d";
+"lineFollowerStart" = "Start";
+"lineFollowerPause" = "Pause";
+"lineFollowerStop" = "Stop";
+"lineFollowerSteering" = "Steering: %1$.1fx";
+"lineFollowerAdvanced" = "Advanced settings";
+"lineFollowerResetDefaults" = "Reset to defaults";
+"lineFollowerDamping" = "Damping (D): %1$.2f";
+"lineFollowerMaxCorrection" = "Max correction: %1$.2f";
+"lineFollowerMinSpeed" = "Min wheel speed: %1$.2f";
+"lineFollowerConnectFirst" = "Connect the robot first (Bluetooth)";
+"lineFollowerCameraNotReady" = "Wait for the camera picture";
+"lineFollowerStateIdle" = "Waiting for camera";
+"lineFollowerStateReady" = "Ready";
+"lineFollowerStateTracking" = "Following the line";
+"lineFollowerStateLineLost" = "Line lost";
+"lineFollowerStatePivoting" = "Turning to find line";
+"lineFollowerStateCorner" = "Turning at corner";
+"lineFollowerStateRecovering" = "Line found again";
+"lineFollowerStateStopped" = "Stopped";
+"lineFollowerStateError" = "Error";
+"lineFollowerReasonUser" = "Stopped by user";
+"lineFollowerReasonPaused" = "Paused";
+"lineFollowerReasonLineEnded" = "Line finished";
+"lineFollowerReasonCamera" = "Camera stopped sending pictures";
+"lineFollowerReasonConnection" = "Robot connection lost";
+"lineFollowerReasonLowFps" = "Phone too slow (under 5 fps)";
+"lineFollowerReasonManual" = "Manual drive took over";
+"lineFollowerReasonError" = "Something went wrong";
+"lineFollowerColourBlack" = "Black";
+"lineFollowerColourWhite" = "White";
+"lineFollowerColourRed" = "Red";
+"lineFollowerColourGreen" = "Green";
+"lineFollowerColourBlue" = "Blue";
+"lineFollowerColourYellow" = "Yellow";
+"lineFollowerColourCustom" = "Custom";

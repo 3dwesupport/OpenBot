@@ -212,3 +212,49 @@
 
 /* Sign-in without the project's Firebase configuration */
 "firebaseNotConfigured" = "इस बिल्ड में Google साइन-इन सेट अप नहीं है। इसके लिए प्रोजेक्ट का अपना Firebase कॉन्फ़िगरेशन (GoogleService-Info.plist) चाहिए।";
+
+/* Line Follower */
+"LineFollower" = "लाइन फॉलोअर";
+"lineFollowerLineColour" = "लाइन का रंग";
+"lineFollowerSignal" = "विलंबता %1$.0f ms  ·  लाइन %2$.0f%%";
+"lineFollowerCustomTitle" = "अपना लाइन रंग (RGB, 0-255)";
+"lineFollowerRed" = "लाल";
+"lineFollowerGreen" = "हरा";
+"lineFollowerBlue" = "नीला";
+"lineFollowerShowMask" = "मास्क दिखाएँ";
+"lineFollowerSensitivity" = "संवेदनशीलता: %1$d";
+"lineFollowerStart" = "शुरू करें";
+"lineFollowerPause" = "रोकें (पॉज़)";
+"lineFollowerStop" = "बंद करें";
+"lineFollowerSteering" = "स्टीयरिंग: %1$.1fx";
+"lineFollowerAdvanced" = "उन्नत सेटिंग्स";
+"lineFollowerResetDefaults" = "डिफ़ॉल्ट पर लौटाएँ";
+"lineFollowerDamping" = "डैम्पिंग (D): %1$.2f";
+"lineFollowerMaxCorrection" = "अधिकतम सुधार: %1$.2f";
+"lineFollowerMinSpeed" = "न्यूनतम पहिया गति: %1$.2f";
+"lineFollowerConnectFirst" = "पहले रोबोट कनेक्ट करें (Bluetooth)";
+"lineFollowerCameraNotReady" = "कैमरा चित्र का इंतज़ार करें";
+"lineFollowerStateIdle" = "कैमरे का इंतज़ार";
+"lineFollowerStateReady" = "तैयार";
+"lineFollowerStateTracking" = "लाइन का पीछा कर रहा है";
+"lineFollowerStateLineLost" = "लाइन खो गई";
+"lineFollowerStatePivoting" = "लाइन ढूंढने के लिए घूम रहा है";
+"lineFollowerStateCorner" = "मोड़ पर घूम रहा है";
+"lineFollowerStateRecovering" = "लाइन फिर मिल गई";
+"lineFollowerStateStopped" = "रुका हुआ";
+"lineFollowerStateError" = "त्रुटि";
+"lineFollowerReasonUser" = "उपयोगकर्ता ने रोका";
+"lineFollowerReasonPaused" = "रुका हुआ (पॉज़)";
+"lineFollowerReasonLineEnded" = "लाइन खत्म";
+"lineFollowerReasonCamera" = "कैमरा चित्र नहीं भेज रहा";
+"lineFollowerReasonConnection" = "रोबोट से कनेक्शन टूट गया";
+"lineFollowerReasonLowFps" = "फ़ोन बहुत धीमा है (5 fps से कम)";
+"lineFollowerReasonManual" = "मैन्युअल ड्राइव ने नियंत्रण लिया";
+"lineFollowerReasonError" = "कुछ गलत हो गया";
+"lineFollowerColourBlack" = "काला";
+"lineFollowerColourWhite" = "सफ़ेद";
+"lineFollowerColourRed" = "लाल";
+"lineFollowerColourGreen" = "हरा";
+"lineFollowerColourBlue" = "नीला";
+"lineFollowerColourYellow" = "पीला";
+"lineFollowerColourCustom" = "कस्टम";

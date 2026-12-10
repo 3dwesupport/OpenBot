@@ -212,3 +212,49 @@
 
 /* Sign-in without the project's Firebase configuration */
 "firebaseNotConfigured" = "La connexion Google n'est pas configurée dans cette version. Elle nécessite la configuration Firebase du projet (GoogleService-Info.plist).";
+
+/* Line Follower */
+"LineFollower" = "Suiveur de ligne";
+"lineFollowerLineColour" = "Couleur de ligne";
+"lineFollowerSignal" = "Latence %1$.0f ms  ·  Ligne %2$.0f %%";
+"lineFollowerCustomTitle" = "Couleur de ligne personnalisée (RVB, 0-255)";
+"lineFollowerRed" = "Rouge";
+"lineFollowerGreen" = "Vert";
+"lineFollowerBlue" = "Bleu";
+"lineFollowerShowMask" = "Afficher le masque";
+"lineFollowerSensitivity" = "Sensibilité : %1$d";
+"lineFollowerStart" = "Démarrer";
+"lineFollowerPause" = "Pause";
+"lineFollowerStop" = "Arrêter";
+"lineFollowerSteering" = "Direction : %1$.1fx";
+"lineFollowerAdvanced" = "Réglages avancés";
+"lineFollowerResetDefaults" = "Valeurs par défaut";
+"lineFollowerDamping" = "Amortissement (D) : %1$.2f";
+"lineFollowerMaxCorrection" = "Correction max. : %1$.2f";
+"lineFollowerMinSpeed" = "Vitesse min. de roue : %1$.2f";
+"lineFollowerConnectFirst" = "Connectez d'abord le robot (Bluetooth)";
+"lineFollowerCameraNotReady" = "Attendez l'image de la caméra";
+"lineFollowerStateIdle" = "En attente de la caméra";
+"lineFollowerStateReady" = "Prêt";
+"lineFollowerStateTracking" = "Suit la ligne";
+"lineFollowerStateLineLost" = "Ligne perdue";
+"lineFollowerStatePivoting" = "Rotation pour retrouver la ligne";
+"lineFollowerStateCorner" = "Virage au coin";
+"lineFollowerStateRecovering" = "Ligne retrouvée";
+"lineFollowerStateStopped" = "Arrêté";
+"lineFollowerStateError" = "Erreur";
+"lineFollowerReasonUser" = "Arrêté par l'utilisateur";
+"lineFollowerReasonPaused" = "En pause";
+"lineFollowerReasonLineEnded" = "Fin de la ligne";
+"lineFollowerReasonCamera" = "La caméra n'envoie plus d'images";
+"lineFollowerReasonConnection" = "Connexion au robot perdue";
+"lineFollowerReasonLowFps" = "Téléphone trop lent (moins de 5 fps)";
+"lineFollowerReasonManual" = "La conduite manuelle a pris le relais";
+"lineFollowerReasonError" = "Une erreur est survenue";
+"lineFollowerColourBlack" = "Noir";
+"lineFollowerColourWhite" = "Blanc";
+"lineFollowerColourRed" = "Rouge";
+"lineFollowerColourGreen" = "Vert";
+"lineFollowerColourBlue" = "Bleu";
+"lineFollowerColourYellow" = "Jaune";
+"lineFollowerColourCustom" = "Personnalisée";

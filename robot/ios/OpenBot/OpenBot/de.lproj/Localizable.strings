@@ -212,3 +212,49 @@
 
 /* Sign-in without the project's Firebase configuration */
 "firebaseNotConfigured" = "Die Google-Anmeldung ist in diesem Build nicht eingerichtet. Dafür wird die Firebase-Konfiguration des Projekts benötigt (GoogleService-Info.plist).";
+
+/* Line Follower */
+"LineFollower" = "Linien-​Folger";
+"lineFollowerLineColour" = "Linienfarbe";
+"lineFollowerSignal" = "Latenz %1$.0f ms  ·  Linie %2$.0f%%";
+"lineFollowerCustomTitle" = "Eigene Linienfarbe (RGB, 0-255)";
+"lineFollowerRed" = "Rot";
+"lineFollowerGreen" = "Grün";
+"lineFollowerBlue" = "Blau";
+"lineFollowerShowMask" = "Maske zeigen";
+"lineFollowerSensitivity" = "Empfindlichkeit: %1$d";
+"lineFollowerStart" = "Start";
+"lineFollowerPause" = "Pause";
+"lineFollowerStop" = "Stopp";
+"lineFollowerSteering" = "Lenkung: %1$.1fx";
+"lineFollowerAdvanced" = "Erweiterte Einstellungen";
+"lineFollowerResetDefaults" = "Auf Standard zurücksetzen";
+"lineFollowerDamping" = "Dämpfung (D): %1$.2f";
+"lineFollowerMaxCorrection" = "Max. Korrektur: %1$.2f";
+"lineFollowerMinSpeed" = "Min. Radtempo: %1$.2f";
+"lineFollowerConnectFirst" = "Verbinde zuerst den Roboter (Bluetooth)";
+"lineFollowerCameraNotReady" = "Warte auf das Kamerabild";
+"lineFollowerStateIdle" = "Warte auf Kamera";
+"lineFollowerStateReady" = "Bereit";
+"lineFollowerStateTracking" = "Folgt der Linie";
+"lineFollowerStateLineLost" = "Linie verloren";
+"lineFollowerStatePivoting" = "Dreht sich zur Linie";
+"lineFollowerStateCorner" = "Dreht an der Ecke";
+"lineFollowerStateRecovering" = "Linie wiedergefunden";
+"lineFollowerStateStopped" = "Gestoppt";
+"lineFollowerStateError" = "Fehler";
+"lineFollowerReasonUser" = "Vom Benutzer gestoppt";
+"lineFollowerReasonPaused" = "Pausiert";
+"lineFollowerReasonLineEnded" = "Linie zu Ende";
+"lineFollowerReasonCamera" = "Kamera sendet keine Bilder mehr";
+"lineFollowerReasonConnection" = "Verbindung zum Roboter verloren";
+"lineFollowerReasonLowFps" = "Telefon zu langsam (unter 5 fps)";
+"lineFollowerReasonManual" = "Manuelle Steuerung hat übernommen";
+"lineFollowerReasonError" = "Etwas ist schiefgelaufen";
+"lineFollowerColourBlack" = "Schwarz";
+"lineFollowerColourWhite" = "Weiß";
+"lineFollowerColourRed" = "Rot";
+"lineFollowerColourGreen" = "Grün";
+"lineFollowerColourBlue" = "Blau";
+"lineFollowerColourYellow" = "Gelb";
+"lineFollowerColourCustom" = "Eigene";

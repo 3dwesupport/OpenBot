@@ -149,4 +149,30 @@ public class SharedPreferencesManager {
         // Default IP. Replace it with your own server IP address in Settings.
         return userDefaults.string(forKey: web_signaling_server_url) ?? "ws://192.168.1.40:8080/ws"
     }
+
+    private let lineFollowerPreset = "LINE_FOLLOWER_PRESET"
+    private let lineFollowerSensitivity = "LINE_FOLLOWER_SENSITIVITY"
+    private let lineFollowerMinArea = "LINE_FOLLOWER_MIN_AREA"
+    private let lineFollowerRois = "LINE_FOLLOWER_ROIS"
+    private let lineFollowerSteering = "LINE_FOLLOWER_STEERING"
+
+    func getLineFollowerSettings() -> LineFollowerSettings {
+        let s = LineFollowerSettings()
+        s.preset = ColorPreset.fromName(userDefaults.string(forKey: lineFollowerPreset))
+        // The custom colour is not kept, so Custom falls back to black.
+        if s.preset == .custom { s.preset = .black }
+        s.sensitivity = userDefaults.object(forKey: lineFollowerSensitivity) as? Int ?? s.sensitivity
+        s.minContourArea = userDefaults.object(forKey: lineFollowerMinArea) as? Int ?? s.minContourArea
+        s.roiFromCsv(userDefaults.string(forKey: lineFollowerRois))
+        s.steeringFromCsv(userDefaults.string(forKey: lineFollowerSteering))
+        return s
+    }
+
+    func setLineFollowerSettings(_ s: LineFollowerSettings) {
+        userDefaults.set(s.preset.rawValue, forKey: lineFollowerPreset)
+        userDefaults.set(s.sensitivity, forKey: lineFollowerSensitivity)
+        userDefaults.set(s.minContourArea, forKey: lineFollowerMinArea)
+        userDefaults.set(s.roiToCsv(), forKey: lineFollowerRois)
+        userDefaults.set(s.steeringToCsv(), forKey: lineFollowerSteering)
+    }
 }

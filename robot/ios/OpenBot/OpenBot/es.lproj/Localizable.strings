@@ -212,3 +212,49 @@
 
 /* Sign-in without the project's Firebase configuration */
 "firebaseNotConfigured" = "El inicio de sesión con Google no está configurado en esta compilación. Necesita la configuración de Firebase del proyecto (GoogleService-Info.plist).";
+
+/* Line Follower */
+"LineFollower" = "Seguidor de línea";
+"lineFollowerLineColour" = "Color de línea";
+"lineFollowerSignal" = "Latencia %1$.0f ms  ·  Línea %2$.0f%%";
+"lineFollowerCustomTitle" = "Color de línea propio (RGB, 0-255)";
+"lineFollowerRed" = "Rojo";
+"lineFollowerGreen" = "Verde";
+"lineFollowerBlue" = "Azul";
+"lineFollowerShowMask" = "Mostrar máscara";
+"lineFollowerSensitivity" = "Sensibilidad: %1$d";
+"lineFollowerStart" = "Iniciar";
+"lineFollowerPause" = "Pausa";
+"lineFollowerStop" = "Detener";
+"lineFollowerSteering" = "Dirección: %1$.1fx";
+"lineFollowerAdvanced" = "Ajustes avanzados";
+"lineFollowerResetDefaults" = "Restablecer valores";
+"lineFollowerDamping" = "Amortiguación (D): %1$.2f";
+"lineFollowerMaxCorrection" = "Corrección máx.: %1$.2f";
+"lineFollowerMinSpeed" = "Velocidad mín. de rueda: %1$.2f";
+"lineFollowerConnectFirst" = "Conecta primero el robot (Bluetooth)";
+"lineFollowerCameraNotReady" = "Espera la imagen de la cámara";
+"lineFollowerStateIdle" = "Esperando la cámara";
+"lineFollowerStateReady" = "Listo";
+"lineFollowerStateTracking" = "Siguiendo la línea";
+"lineFollowerStateLineLost" = "Línea perdida";
+"lineFollowerStatePivoting" = "Girando para buscar la línea";
+"lineFollowerStateCorner" = "Girando en la esquina";
+"lineFollowerStateRecovering" = "Línea encontrada de nuevo";
+"lineFollowerStateStopped" = "Detenido";
+"lineFollowerStateError" = "Error";
+"lineFollowerReasonUser" = "Detenido por el usuario";
+"lineFollowerReasonPaused" = "En pausa";
+"lineFollowerReasonLineEnded" = "Fin de la línea";
+"lineFollowerReasonCamera" = "La cámara dejó de enviar imágenes";
+"lineFollowerReasonConnection" = "Se perdió la conexión con el robot";
+"lineFollowerReasonLowFps" = "Teléfono demasiado lento (menos de 5 fps)";
+"lineFollowerReasonManual" = "El control manual tomó el mando";
+"lineFollowerReasonError" = "Algo salió mal";
+"lineFollowerColourBlack" = "Negro";
+"lineFollowerColourWhite" = "Blanco";
+"lineFollowerColourRed" = "Rojo";
+"lineFollowerColourGreen" = "Verde";
+"lineFollowerColourBlue" = "Azul";
+"lineFollowerColourYellow" = "Amarillo";
+"lineFollowerColourCustom" = "Personalizado";
