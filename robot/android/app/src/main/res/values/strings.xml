@@ -245,7 +245,6 @@
     <string name="tile_object_nav">Object Tracking</string>
     <string name="tile_line_follower">Line Follower</string>
     <string name="line_follower_opencv_failed">OpenCV could not be loaded</string>
-    <string name="line_follower_detection">Detection</string>
     <string name="line_follower_line_colour">Line colour</string>
     <string name="line_follower_signal">Latency %1$.0f ms  ·  Line %2$.0f%%</string>
     <string name="line_follower_custom_title">Custom line colour (RGB, 0-255)</string>
@@ -282,10 +281,6 @@
     <string name="line_follower_reason_low_fps">Phone too slow (under 5 fps)</string>
     <string name="line_follower_reason_manual">Manual drive took over</string>
     <string name="line_follower_reason_error">Something went wrong</string>
-    <string-array name="line_follower_modes">
-        <item>Colour</item>
-        <item>Contrast</item>
-    </string-array>
     <string-array name="line_follower_colours">
         <item>Black</item>
         <item>White</item>

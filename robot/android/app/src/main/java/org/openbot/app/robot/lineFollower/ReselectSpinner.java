@@ -20,7 +20,7 @@ public class ReselectSpinner extends AppCompatSpinner {
     reselectedListener = listener;
   }
 
-  // The drop-down list calls this one; code uses setSelection(position, false).
+  // Called by the drop-down list; code uses setSelection(position, false).
   @Override
   public void setSelection(int position) {
     boolean same = position == getSelectedItemPosition();

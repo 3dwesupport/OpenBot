@@ -1,6 +1,6 @@
 package org.openbot.app.robot.lineFollower;
 
-/** Line Follower states; motors may only move while running (see isRunning). */
+/** Line Follower states; motors move only while running. */
 public enum LineFollowerState {
   IDLE,
   READY,

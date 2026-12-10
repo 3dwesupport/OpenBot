@@ -1,6 +1,6 @@
 package org.openbot.app.robot.lineFollower;
 
-/** Line blobs found in each ROI (0 = bottom, 1 = middle, 2 = top). Reused every frame. */
+/** Line blobs per ROI (0 = bottom, 1 = middle, 2 = top); reused each frame. */
 public final class LineCandidates {
   public static final int ROI_COUNT = 3;
   public static final int MAX_PER_ROI = 8;
@@ -12,7 +12,7 @@ public final class LineCandidates {
   public final float[][] y = new float[ROI_COUNT][MAX_PER_ROI];
   public final float[][] area = new float[ROI_COUNT][MAX_PER_ROI];
   public final float[][] width = new float[ROI_COUNT][MAX_PER_ROI];
-  // One pixel that surely belongs to the blob, to check which line it is part of.
+  // A pixel inside the blob, to tell which line it belongs to.
   public final int[][] seedX = new int[ROI_COUNT][MAX_PER_ROI];
   public final int[][] seedY = new int[ROI_COUNT][MAX_PER_ROI];
 
@@ -22,12 +22,12 @@ public final class LineCandidates {
     for (int i = 0; i < ROI_COUNT; i++) count[i] = 0;
   }
 
-  /** Adds a blob with its centre as seed pixel. */
+  /** Adds a blob, using its centre as seed. */
   public void add(int roi, float cx, float cy, float blobArea, float blobWidth) {
     add(roi, cx, cy, blobArea, blobWidth, Math.round(cx), Math.round(cy));
   }
 
-  /** Adds a blob; when the ROI is full the smallest blob is replaced. */
+  /** Adds a blob; a full ROI drops its smallest blob. */
   public void add(
       int roi, float cx, float cy, float blobArea, float blobWidth, int seedPx, int seedPy) {
     int n = count[roi];

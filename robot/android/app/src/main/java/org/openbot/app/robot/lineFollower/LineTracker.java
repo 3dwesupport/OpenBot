@@ -3,23 +3,23 @@ package org.openbot.app.robot.lineFollower;
 import androidx.annotation.Nullable;
 import java.util.Arrays;
 
-/** Picks the line blob in each ROI with frame-to-frame continuity and measures the line. */
+/** Picks the line blob per ROI and measures the line. */
 public class LineTracker {
-  /** Largest allowed sideways jump, as a share of the image width. */
+  /** Largest sideways jump, as a share of the image width. */
   public static final double MAX_JUMP_FRACTION = 0.3;
-  /** How long the last line position is remembered after losing it. */
+  /** How long the last line position is remembered. */
   public static final long MEMORY_MS = 300;
-  /** Corner must sit this share of the image width off the straight start-to-end chord. */
+  /** Corner must sit this share of the image width off the chord. */
   public static final double CORNER_MIN_OFFSET = 0.05;
-  /** Bends at or above this many degrees count as a corner to turn at. */
+  /** Bends at or above this many degrees count as a corner. */
   public static final double CORNER_MIN_DEG = 60;
-  /** Blobs thinner than this share of the learned tape width are seams or cracks. */
+  /** Blobs thinner than this share of the tape width are seams. */
   public static final double THIN_SHARE = 0.4;
-  /** Blobs smaller than this share of the learned tape area are specks (e.g. seam crossings). */
+  /** Blobs smaller than this share of the tape area are specks. */
   public static final double SPECK_SHARE = 0.25;
-  /** Line past a bend this far (px, beyond the tape width) on the straight way = a crossing. */
+  /** Line this far (px) past a bend on the straight way: a crossing. */
   public static final int CROSSING_CHECK_PX = 12;
-  /** At a T-junction (line ends in a bar going left and right) the robot turns this way. */
+  /** At a T-junction the robot turns this way (degrees). */
   public static final double JUNCTION_TURN_DEG = -90;
   /** Weight of the old tape width and area per frame. */
   public static final double WIDTH_SMOOTHING = 0.8;
@@ -30,14 +30,14 @@ public class LineTracker {
   private final float[] lastX = new float[N];
   // Tape width per zone, kept across resets; NaN until learned.
   private final float[] lineWidth = {Float.NaN, Float.NaN, Float.NaN};
-  // Tape area per zone (a zone cuts the tape to its own height); NaN until learned.
+  // Tape area per zone; NaN until learned.
   private final float[] lineArea = {Float.NaN, Float.NaN, Float.NaN};
   private long lastSeenMs;
   private boolean hasLast;
   private final double[] ground = new double[2];
-  // The last bend checked was a crossing (the line also goes straight on).
+  // The last bend checked was a crossing.
   private boolean crossing;
-  // Where the line meets the bar of a T-junction, image pixels.
+  // Where the line meets the bar of a T-junction, in image pixels.
   private final float[] junction = new float[2];
 
   public LineTracker() {
@@ -53,10 +53,7 @@ public class LineTracker {
     return update(c, null, mapper, timestampMs);
   }
 
-  /**
-   * With a path: starts at the blob closest to the robot and uses only blobs of that same connected
-   * line in the upper zones, so other lines and dark spots are ignored.
-   */
+  /** Starts at the blob closest to the robot; upper zones use only its line. */
   public LineTrackingResult update(
       LineCandidates c, @Nullable LinePath path, BirdsEyeMapper mapper, long timestampMs) {
     boolean memory = hasLast && timestampMs - lastSeenMs <= MEMORY_MS;
@@ -85,7 +82,7 @@ public class LineTracker {
       LinePath line = path != null && path.isTraced() ? path : null;
       int best = nearest(c, i, expected, line, lineWidth[i], lineArea[i]);
       if (best < 0) continue;
-      // Same connected line needs no jump limit; it may bend hard.
+      // Same connected line: no jump limit.
       if (line == null && hasReference && Math.abs(c.x[i][best] - expected) > maxJump) continue;
       found[i] = true;
       xs[i] = c.x[i][best];
@@ -144,13 +141,13 @@ public class LineTracker {
           turnDeg = cornerTurn(c, path, startWidth, found, xs, ys, mapper);
           cornerX = path.cornerX();
           cornerY = path.cornerY();
-          // At a crossing the end point may lie on the side arm, so its side means nothing.
+          // At a crossing the end point may be on a side arm, so skip its side.
           if (!crossing) {
             endPct =
                 clamp((endX - (c.imageWidth - 1) / 2.0) / (c.imageWidth / 2.0) * 100, -100, 100);
           }
         }
-        // A corner ahead sets the bend, so the robot brakes for it early.
+        // A corner ahead sets the bend, so the robot brakes early.
         if (!Double.isNaN(turnDeg)) curveDeg = clamp(turnDeg, -90, 90);
       }
     } else {
@@ -176,7 +173,7 @@ public class LineTracker {
         endPct);
   }
 
-  // Turn (degrees, + right) from start->corner to corner->end on the floor; NaN if no corner.
+  // Turn (degrees, + right) from start->corner to corner->end; NaN if none.
   private double cornerTurn(
       LineCandidates c,
       LinePath path,
@@ -186,7 +183,7 @@ public class LineTracker {
       float[] ys,
       BirdsEyeMapper mapper) {
     crossing = false;
-    // Wide lines need a bigger offset, so their own width never looks like a corner.
+    // Wide lines need a bigger offset, so their width is no corner.
     double minPx = Math.max(CORNER_MIN_OFFSET * c.imageWidth, startWidth);
     if (path.cornerOffset() < minPx) return Double.NaN;
     int first = found[0] ? 0 : 1;
@@ -205,7 +202,7 @@ public class LineTracker {
     return Math.abs(turn) >= CORNER_MIN_DEG ? turn : Double.NaN;
   }
 
-  // T-junction: the line runs straight into a bar that goes both left and right; sets junction.
+  // T-junction: the line ends in a bar going left and right.
   private boolean isJunction(LinePath path, boolean[] found, float[] xs, float[] ys, float width) {
     int first = found[0] ? 0 : 1;
     if (first + 1 >= N || !found[first + 1] || width <= 0) return false;
@@ -215,7 +212,7 @@ public class LineTracker {
     if (len < 1) return false;
     dx /= len;
     dy /= len;
-    // Walk straight up the line to where it ends (the far edge of the bar).
+    // Walk up the line to where it ends (far edge of the bar).
     int steps = 0;
     while (steps < 1000
         && path.contains(
@@ -238,7 +235,7 @@ public class LineTracker {
     return true;
   }
 
-  // True when the line also runs on straight past the bend (a + crossing), so it is no corner.
+  // True when the line also goes straight on past the bend (crossing).
   private static boolean goesStraightOn(LinePath path, float startX, float startY, float width) {
     double dx = path.cornerX() - startX;
     double dy = path.cornerY() - startY;
@@ -253,7 +250,7 @@ public class LineTracker {
     return true;
   }
 
-  // Smoothed tape size; much bigger values (a corner in the zone) are skipped.
+  // Smoothed tape size; much bigger values (corner) are skipped.
   private static float learn(float known, float value) {
     if (Float.isNaN(known)) return value;
     if (value > 2 * known) return known;

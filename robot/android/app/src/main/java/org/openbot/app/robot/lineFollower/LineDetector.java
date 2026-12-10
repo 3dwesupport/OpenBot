@@ -13,25 +13,19 @@ import org.opencv.imgproc.Moments;
 
 /** Turns an RGBA frame into a line mask (255 = line). Not thread safe. */
 public class LineDetector {
-  /** Blobs wider than this share of the image are floor or glare, not a line. */
+  /** Blobs wider than this share of the image are not a line. */
   public static final double MAX_BLOB_WIDTH = 0.6;
-  /** Contour area must fill at least this share of its bounding box. */
+  /** Minimum share of its bounding box a contour must fill. */
   public static final double MIN_FILL = 0.15;
 
   private static final Size BLUR_KERNEL = new Size(5, 5);
-  /** Odd neighbourhood size (pixels) for the local contrast threshold. */
-  private static final int CONTRAST_BLOCK_SIZE = 51;
 
-  private DetectionMode mode = DetectionMode.COLOR;
   private HsvRange range = ColorPreset.BLACK.getRange();
-  private boolean darkLine = true;
-  private double contrastOffset = 12;
 
-  // Buffers are reused every frame to avoid allocations.
+  // Buffers are reused every frame.
   private final Mat rgb = new Mat();
   private final Mat blurred = new Mat();
   private final Mat hsv = new Mat();
-  private final Mat gray = new Mat();
   private final Mat mask = new Mat();
   private final Mat maskB = new Mat();
   private final Mat hierarchy = new Mat();
@@ -46,30 +40,16 @@ public class LineDetector {
     updateBounds();
   }
 
-  public void setMode(DetectionMode mode) {
-    this.mode = mode;
-  }
-
   public void setRange(HsvRange range) {
     this.range = range;
     updateBounds();
   }
 
-  public void setDarkLine(boolean darkLine) {
-    this.darkLine = darkLine;
-  }
-
-  /** How much darker (or brighter) than the nearby floor a pixel must be, 0-255. */
-  public void setContrastOffset(double offset) {
-    this.contrastOffset = Math.max(0, offset);
-  }
-
-  /** Returns the internal mask; valid until the next call or release(). */
+  /** Internal mask; valid until the next call or release(). */
   public Mat detect(Mat rgba) {
     Imgproc.cvtColor(rgba, rgb, Imgproc.COLOR_RGBA2RGB);
     Imgproc.GaussianBlur(rgb, blurred, BLUR_KERNEL, 0);
-    if (mode == DetectionMode.CONTRAST) contrastMask();
-    else colorMask();
+    colorMask();
     Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, kernel);
     Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_CLOSE, kernel);
     return mask;
@@ -81,7 +61,7 @@ public class LineDetector {
     return Core.countNonZero(mask) / (double) mask.total();
   }
 
-  /** Finds line blobs per ROI, skipping small, too wide or hollow ones (floor, glare). */
+  /** Finds line blobs per ROI, skipping small, wide or hollow ones. */
   public void findCandidates(int[] roiTop, int[] roiBottom, double minArea, LineCandidates out) {
     out.clear(mask.cols(), mask.rows());
     double maxWidth = MAX_BLOB_WIDTH * mask.cols();
@@ -101,7 +81,7 @@ public class LineDetector {
           Moments m = Imgproc.moments(contour);
           float cx = (float) (m.m00 > 0 ? m.m10 / m.m00 : box.x + box.width / 2.0);
           float cy = (float) (m.m00 > 0 ? m.m01 / m.m00 : box.y + box.height / 2.0) + top;
-          // First contour point lies on the blob itself.
+          // First contour point lies on the blob.
           double[] seed = contour.get(0, 0);
           out.add(roi, cx, cy, (float) area, box.width, (int) seed[0], (int) seed[1] + top);
         }
@@ -115,7 +95,6 @@ public class LineDetector {
     rgb.release();
     blurred.release();
     hsv.release();
-    gray.release();
     mask.release();
     maskB.release();
     hierarchy.release();
@@ -129,15 +108,6 @@ public class LineDetector {
       Core.inRange(hsv, lowerB, upperB, maskB);
       Core.bitwise_or(mask, maskB, mask);
     }
-  }
-
-  private void contrastMask() {
-    Imgproc.cvtColor(blurred, gray, Imgproc.COLOR_RGB2GRAY);
-    // Local threshold copes with shadows and uneven light.
-    int type = darkLine ? Imgproc.THRESH_BINARY_INV : Imgproc.THRESH_BINARY;
-    double offset = darkLine ? contrastOffset : -contrastOffset;
-    Imgproc.adaptiveThreshold(
-        gray, mask, 255, Imgproc.ADAPTIVE_THRESH_MEAN_C, type, CONTRAST_BLOCK_SIZE, offset);
   }
 
   private void updateBounds() {

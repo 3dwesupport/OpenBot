@@ -154,7 +154,6 @@
     <string name="tile_object_nav">객체 추적</string>
     <string name="tile_line_follower">라인 추종</string>
     <string name="line_follower_opencv_failed">OpenCV를 불러올 수 없습니다</string>
-    <string name="line_follower_detection">인식 방식</string>
     <string name="line_follower_line_colour">선 색상</string>
     <string name="line_follower_signal">지연 %1$.0f ms  ·  선 %2$.0f%%</string>
     <string name="line_follower_custom_title">사용자 선 색상 (RGB, 0-255)</string>
@@ -191,10 +190,6 @@
     <string name="line_follower_reason_low_fps">휴대폰이 너무 느림 (5 fps 미만)</string>
     <string name="line_follower_reason_manual">수동 조종으로 전환됨</string>
     <string name="line_follower_reason_error">문제가 발생했습니다</string>
-    <string-array name="line_follower_modes">
-        <item>색상</item>
-        <item>대비</item>
-    </string-array>
     <string-array name="line_follower_colours">
         <item>검정</item>
         <item>흰색</item>

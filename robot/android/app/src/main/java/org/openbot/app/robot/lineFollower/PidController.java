@@ -1,10 +1,10 @@
 package org.openbot.app.robot.lineFollower;
 
-/** PID with anti-windup, smoothed derivative and real time steps. */
+/** PID with anti-windup and a smoothed derivative. */
 public class PidController {
-  /** Longest time step used; longer gaps (stalls) are clamped. */
+  /** Longest time step used; longer gaps are clamped. */
   public static final double MAX_DT_S = 0.2;
-  /** Share of the old derivative kept per step, to smooth camera noise. */
+  /** Share of the old derivative kept per step. */
   public static final double DERIVATIVE_SMOOTHING = 0.5;
 
   private double kp;
@@ -40,7 +40,6 @@ public class PidController {
     lastOutput = 0;
   }
 
-  /** Returns the output clamped to the output limit. */
   public double update(double error, long timeMs) {
     if (!hasPrevious) {
       hasPrevious = true;
@@ -57,7 +56,7 @@ public class PidController {
     derivative = DERIVATIVE_SMOOTHING * derivative + (1 - DERIVATIVE_SMOOTHING) * rawDerivative;
 
     double unclamped = kp * error + ki * (integral + error * dt) + kd * derivative;
-    // Anti-windup: stop integrating while the output is saturated in the same direction.
+    // Anti-windup: no integrating while saturated in the same direction.
     boolean saturated =
         Math.abs(unclamped) > outputLimit && Math.signum(unclamped) == Math.signum(error);
     if (!saturated && ki > 0) {

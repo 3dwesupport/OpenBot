@@ -91,11 +91,4 @@ public class HsvRangeTest {
     assertTrue(HsvRange.fromRgb(0, 0, 255, 100).contains(137, 200, 200));
     assertFalse(HsvRange.fromRgb(0, 0, 255, 0).contains(137, 200, 200));
   }
-
-  @Test
-  public void isDarkRgb_onlyLightGreyIsLight() {
-    assertTrue(HsvRange.isDarkRgb(0, 0, 0));
-    assertTrue(HsvRange.isDarkRgb(255, 255, 0));
-    assertFalse(HsvRange.isDarkRgb(255, 255, 255));
-  }
 }

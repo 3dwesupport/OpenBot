@@ -2,12 +2,9 @@ package org.openbot.app.robot.lineFollower;
 
 import java.util.Arrays;
 
-/**
- * Follows one connected line through the mask: from a start pixel (closest to the robot) to the
- * pixels farthest along the line (the end point). No OpenCV, so it can be unit tested.
- */
+/** Follows one connected line in the mask from the robot to its far end. */
 public class LinePath {
-  /** Pixels are grouped in bands of this many steps along the line to find its centre line. */
+  /** Pixels are grouped in bands of this many steps to find the centre line. */
   public static final int END_BAND = 3;
 
   private byte[] mask = new byte[0];
@@ -25,7 +22,7 @@ public class LinePath {
   private double cornerOffset;
   private int length;
 
-  /** Mask pixels (non-zero = line), row by row; only rows top to bottom - 1 are searched. */
+  /** Mask pixels (non-zero = line), row by row. */
   public void set(byte[] mask, int width, int height, int top, int bottom) {
     this.mask = mask;
     this.width = width;
@@ -40,15 +37,12 @@ public class LinePath {
     clearResult();
   }
 
-  /** Walks the line from a pixel on it; the centre line starts at the seed itself. */
+  /** Walks the line from a pixel on it. */
   public boolean trace(int seedX, int seedY) {
     return trace(seedX, seedY, seedX, seedY);
   }
 
-  /**
-   * Walks the line connected to the seed pixel. startX/startY is the line centre closest to the
-   * robot (start point). Returns false when the seed is not a line pixel.
-   */
+  /** Walks the line from the seed; false when the seed is not a line pixel. */
   public boolean trace(int seedX, int seedY, float startX, float startY) {
     clearResult();
     if (!isLinePixel(seedX, seedY)) return false;
@@ -77,7 +71,7 @@ public class LinePath {
         }
       }
     }
-    // Centre line: mean position of the pixels at each distance band along the line.
+    // Centre line: mean position of the pixels in each distance band.
     int bins = far / END_BAND + 1;
     double[] sumX = new double[bins];
     double[] sumY = new double[bins];
@@ -97,7 +91,7 @@ public class LinePath {
     return true;
   }
 
-  // Corner: the centre line point farthest from the straight start-to-end chord.
+  // Corner: the centre line point farthest from the start-to-end chord.
   private void findCorner(float startX, float startY, double[] sumX, double[] sumY, int[] count) {
     double dx = endX - startX;
     double dy = endY - startY;
@@ -128,7 +122,6 @@ public class LinePath {
     length = 0;
   }
 
-  /** True when the pixel belongs to the traced line. */
   public boolean contains(int x, int y) {
     if (!traced || x < 0 || y < 0 || x >= width || y >= height) return false;
     return steps[y * width + x] >= 0;
@@ -156,12 +149,12 @@ public class LinePath {
     return cornerY;
   }
 
-  /** How far (px) the corner sits off the straight start-to-end chord; 0 = straight line. */
+  /** Corner distance (px) from the start-to-end chord; 0 = straight. */
   public double cornerOffset() {
     return cornerOffset;
   }
 
-  /** Steps from the start to the end point along the line. */
+  /** Steps from start to end point along the line. */
   public int length() {
     return length;
   }

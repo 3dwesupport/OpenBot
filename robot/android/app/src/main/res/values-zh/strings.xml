@@ -154,7 +154,6 @@
     <string name="tile_object_nav">物体追踪</string>
     <string name="tile_line_follower">循线行驶</string>
     <string name="line_follower_opencv_failed">无法加载 OpenCV</string>
-    <string name="line_follower_detection">检测方式</string>
     <string name="line_follower_line_colour">线条颜色</string>
     <string name="line_follower_signal">延迟 %1$.0f ms  ·  线 %2$.0f%%</string>
     <string name="line_follower_custom_title">自定义线条颜色（RGB，0-255）</string>
@@ -191,10 +190,6 @@
     <string name="line_follower_reason_low_fps">手机太慢（低于 5 fps）</string>
     <string name="line_follower_reason_manual">已切换为手动驾驶</string>
     <string name="line_follower_reason_error">出现问题</string>
-    <string-array name="line_follower_modes">
-        <item>颜色</item>
-        <item>对比度</item>
-    </string-array>
     <string-array name="line_follower_colours">
         <item>黑色</item>
         <item>白色</item>

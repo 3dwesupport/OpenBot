@@ -8,7 +8,6 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import org.openbot.app.robot.lineFollower.ColorPreset;
-import org.openbot.app.robot.lineFollower.DetectionMode;
 import org.openbot.app.robot.lineFollower.LineFollowerSettings;
 import org.openbot.app.robot.projects.ProjectsDataInObject;
 import org.openbot.app.robot.tflite.Network;
@@ -45,7 +44,6 @@ public class SharedPreferencesManager {
   private static final String SHEET_EXPANDED = "SHEET_EXPANDED";
   private static final String DELAY = "DELAY";
   private static final String PROJECTS_LIST = "PROJECTS_LIST";
-  private static final String LF_MODE = "LINE_FOLLOWER_MODE";
   private static final String LF_PRESET = "LINE_FOLLOWER_PRESET";
   private static final String LF_SENSITIVITY = "LINE_FOLLOWER_SENSITIVITY";
   private static final String LF_MIN_AREA = "LINE_FOLLOWER_MIN_AREA";
@@ -227,7 +225,6 @@ public class SharedPreferencesManager {
 
   public LineFollowerSettings getLineFollowerSettings() {
     LineFollowerSettings s = new LineFollowerSettings();
-    s.mode = DetectionMode.fromName(preferences.getString(LF_MODE, s.mode.name()));
     s.preset = ColorPreset.fromName(preferences.getString(LF_PRESET, s.preset.name()));
     // The custom colour is not kept, so Custom falls back to black.
     if (s.preset == ColorPreset.CUSTOM) s.preset = ColorPreset.BLACK;
@@ -241,7 +238,6 @@ public class SharedPreferencesManager {
   public void setLineFollowerSettings(LineFollowerSettings s) {
     preferences
         .edit()
-        .putString(LF_MODE, s.mode.name())
         .putString(LF_PRESET, s.preset.name())
         .putInt(LF_SENSITIVITY, s.sensitivity)
         .putInt(LF_MIN_AREA, s.minContourArea)

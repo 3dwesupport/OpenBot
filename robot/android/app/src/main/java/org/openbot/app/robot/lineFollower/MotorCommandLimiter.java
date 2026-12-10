@@ -1,10 +1,10 @@
 package org.openbot.app.robot.lineFollower;
 
-/** Rate-limits motor commands: stops go out at once, drive commands at most every interval. */
+/** Rate-limits commands: stops go at once, others every interval. */
 public class MotorCommandLimiter {
   public static final long USB_INTERVAL_MS = 40;
   public static final long BLUETOOTH_INTERVAL_MS = 60;
-  /** Same command is re-sent after this long so the robot never acts on a stale one. */
+  /** A command is re-sent after this long so it never goes stale. */
   public static final long REPEAT_MS = 250;
 
   private static final float SAME = 0.01f;
@@ -19,7 +19,7 @@ public class MotorCommandLimiter {
     this.intervalMs = Math.max(0, intervalMs);
   }
 
-  /** Returns true when this command should be sent now; records it as sent. */
+  /** True when this command should be sent now. */
   public boolean shouldSend(float left, float right, long nowMs) {
     boolean isStop = left == 0 && right == 0;
     boolean changed =

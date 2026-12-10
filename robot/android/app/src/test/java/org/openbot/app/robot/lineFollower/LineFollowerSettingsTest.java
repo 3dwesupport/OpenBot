@@ -11,9 +11,7 @@ public class LineFollowerSettingsTest {
   @Test
   public void defaults_areBlackColour() {
     LineFollowerSettings s = new LineFollowerSettings();
-    assertEquals(DetectionMode.COLOR, s.mode);
     assertEquals(ColorPreset.BLACK.getRange(), s.activeRange());
-    assertTrue(s.isDarkLine());
   }
 
   @Test

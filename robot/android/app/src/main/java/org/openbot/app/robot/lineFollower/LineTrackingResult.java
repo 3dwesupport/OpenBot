@@ -1,6 +1,6 @@
 package org.openbot.app.robot.lineFollower;
 
-/** One frame's tracking output. Immutable, safe to pass to the UI thread. */
+/** One frame's tracking output. Immutable. */
 public final class LineTrackingResult {
   public final boolean detected;
   public final boolean[] roiFound;
@@ -8,11 +8,11 @@ public final class LineTrackingResult {
   public final float[] centroidX;
 
   public final float[] centroidY;
-  /** Line offset at the lowest found ROI, -100 (left) to +100 (right). */
+  /** Line offset at the lowest found ROI, -100 (left) to 100 (right). */
   public final double positionPct;
-  /** Line heading on the floor, -90 (left) to +90 (right), 0 = straight ahead. */
+  /** Line heading, -90 (left) to 90 (right); 0 = straight ahead. */
   public final double angleDeg;
-  /** Upper segment angle minus lower segment angle; NaN with fewer than 3 ROIs. */
+  /** Upper minus lower segment angle; NaN with fewer than 3 ROIs. */
   public final double curveDeg;
 
   public final double confidence;
@@ -21,15 +21,15 @@ public final class LineTrackingResult {
   public final float endX;
 
   public final float endY;
-  /** Corner on the followed line in image pixels; NaN when there is no sharp corner. */
+  /** Corner in image pixels; NaN when there is none. */
   public final float cornerX;
 
   public final float cornerY;
-  /** Turn at the corner, + right / - left, degrees; NaN when there is no sharp corner. */
+  /** Corner turn in degrees, + right; NaN when there is none. */
   public final double cornerTurnDeg;
-  /** Corner height in the image, 0 (top) to 1 (bottom, closest to the robot). */
+  /** Corner height: 0 (top) to 1 (bottom). */
   public final double cornerRowPct;
-  /** Side of the line's end point, -100 (left edge) to 100 (right edge); NaN if unknown. */
+  /** Side of the line end, -100 (left) to 100 (right); NaN if unknown. */
   public final double endPositionPct;
 
   public LineTrackingResult(
@@ -130,7 +130,6 @@ public final class LineTrackingResult {
     this.cornerRowPct = cornerRowPct;
   }
 
-  /** True when a sharp corner lies ahead on the followed line. */
   public boolean hasCorner() {
     return !Double.isNaN(cornerTurnDeg);
   }

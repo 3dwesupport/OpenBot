@@ -4,16 +4,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** All saved Line Follower settings. Plain data; copy() before handing to another thread. */
+/** All saved Line Follower settings. Plain data; copy() before another thread. */
 public class LineFollowerSettings {
   public static final int DEFAULT_SENSITIVITY = 50;
   public static final int DEFAULT_MIN_CONTOUR_AREA = 60;
   public static final int[] DEFAULT_ROI_CENTERS_PCT = {85, 65, 45};
   public static final int DEFAULT_ROI_HEIGHT_PCT = 12;
-  // Above SpeedLimiter.STOP_FPS so the setting alone never stops the robot.
+  // Above SpeedLimiter.STOP_FPS, so it never stops the robot.
   public static final int MIN_MAX_FPS = 8;
 
-  public DetectionMode mode = DetectionMode.COLOR;
   public ColorPreset preset = ColorPreset.BLACK;
   // Custom line colour, 0xRRGGBB.
   public int customRgb = 0x000000;
@@ -35,22 +34,9 @@ public class LineFollowerSettings {
   public double maxSpeed = 1.0;
   public int maxFps = 20;
 
-  /** HSV range used for colour mode. */
   public HsvRange activeRange() {
     if (preset != ColorPreset.CUSTOM) return preset.getRange();
     return HsvRange.fromRgb(red(), green(), blue(), sensitivity);
-  }
-
-  /** Line darker than the floor; used by contrast mode. */
-  public boolean isDarkLine() {
-    if (preset != ColorPreset.CUSTOM) return preset.isDarkLine();
-    return HsvRange.isDarkRgb(red(), green(), blue());
-  }
-
-  /** How much darker (or lighter) than the nearby floor a line pixel must be, 0-255. */
-  public double contrastOffset() {
-    double s = Math.max(0, Math.min(100, sensitivity)) / 100.0;
-    return 25 - 20 * s;
   }
 
   public int red() {
@@ -73,7 +59,7 @@ public class LineFollowerSettings {
     return Math.max(0, Math.min(255, value));
   }
 
-  /** Fills the pixel rows of each ROI for an image of the given height. */
+  /** Fills the pixel rows of each ROI for this image height. */
   public void roiRows(int imageHeight, int[] top, int[] bottom) {
     for (int i = 0; i < LineCandidates.ROI_COUNT; i++) {
       double center = imageHeight * roiCentersPct[i] / 100.0;
@@ -87,7 +73,7 @@ public class LineFollowerSettings {
     return roiCentersPct[0] + "," + roiCentersPct[1] + "," + roiCentersPct[2] + "," + roiHeightPct;
   }
 
-  /** Reads ROIs; keeps them ordered bottom to top and inside the image, else uses defaults. */
+  /** Reads ROIs; keeps them ordered and inside the image, else defaults. */
   public void roiFromCsv(String csv) {
     roiCentersPct = DEFAULT_ROI_CENTERS_PCT.clone();
     roiHeightPct = DEFAULT_ROI_HEIGHT_PCT;
@@ -128,7 +114,7 @@ public class LineFollowerSettings {
         + maxFps;
   }
 
-  /** Reads steering values; keeps defaults when the text is missing or broken. */
+  /** Reads steering values; keeps defaults when the text is broken. */
   public void steeringFromCsv(String csv) {
     if (csv == null) return;
     List<String> p = new ArrayList<>(Arrays.asList(csv.split(",")));
@@ -155,7 +141,7 @@ public class LineFollowerSettings {
     }
   }
 
-  /** Keeps steering values inside the ranges the UI offers. */
+  /** Keeps steering values inside the UI ranges. */
   public void clampSteering() {
     kAngle = clamp(kAngle, 0, 3);
     kPos = clamp(kPos, 0, 3);
@@ -174,7 +160,6 @@ public class LineFollowerSettings {
 
   public LineFollowerSettings copy() {
     LineFollowerSettings c = new LineFollowerSettings();
-    c.mode = mode;
     c.preset = preset;
     c.customRgb = customRgb;
     c.sensitivity = sensitivity;

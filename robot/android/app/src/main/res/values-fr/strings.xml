@@ -154,7 +154,6 @@
     <string name="tile_object_nav">Suivi d\'objet</string>
     <string name="tile_line_follower">Suiveur de ligne</string>
     <string name="line_follower_opencv_failed">Impossible de charger OpenCV</string>
-    <string name="line_follower_detection">Détection</string>
     <string name="line_follower_line_colour">Couleur de ligne</string>
     <string name="line_follower_signal">Latence %1$.0f ms  ·  Ligne %2$.0f %%</string>
     <string name="line_follower_custom_title">Couleur de ligne personnalisée (RVB, 0-255)</string>
@@ -191,10 +190,6 @@
     <string name="line_follower_reason_low_fps">Téléphone trop lent (moins de 5 fps)</string>
     <string name="line_follower_reason_manual">La conduite manuelle a pris le relais</string>
     <string name="line_follower_reason_error">Une erreur est survenue</string>
-    <string-array name="line_follower_modes">
-        <item>Couleur</item>
-        <item>Contraste</item>
-    </string-array>
     <string-array name="line_follower_colours">
         <item>Noir</item>
         <item>Blanc</item>

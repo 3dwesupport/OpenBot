@@ -1,6 +1,7 @@
 package org.openbot.app.robot.lineFollower;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -17,6 +18,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.Size;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -56,20 +58,20 @@ import org.opencv.imgproc.Imgproc;
 import timber.log.Timber;
 
 public class LineFollowerFragment extends CameraFragment {
-  // Portrait order; CameraFragment swaps it to 320x180 in landscape (16:9 like the preview).
+  // Portrait order; CameraFragment swaps it in landscape.
   private static final Size ANALYSIS_SIZE = new Size(180, 320);
   private static final long UI_UPDATE_INTERVAL_MS = 500;
   private static final double TILT_REBUILD_DEG = 2;
-  // Yellow: the pop-up always starts with this colour.
+  // Yellow: the pop-up always starts with it.
   private static final int[] DEFAULT_CUSTOM_RGB = {255, 255, 0};
   private static final long MASK_UPDATE_INTERVAL_MS = 200;
   private static final long WATCHDOG_INTERVAL_MS = 100;
   private static final long LOW_FPS_STOP_MS = 1000;
-  // Calm speed on straights (about 60% motor power), so colour detection keeps up.
+  // Calm speed on straights (about 60% motor power).
   private static final double BASE_SPEED = 0.3;
-  // The line is traced from the robot up to this share of the picture height, to see turns early.
+  // The line is traced up to this share of the picture height.
   private static final double LOOK_AHEAD_TOP = 0.2;
-  // Controller drive input above this takes over from the line follower.
+  // Controller drive input above this takes over.
   private static final float MANUAL_OVERRIDE_MIN = 0.05f;
 
   private FragmentLineFollowerBinding binding;
@@ -92,14 +94,14 @@ public class LineFollowerFragment extends CameraFragment {
   private volatile double latencyMs;
   private volatile Control lastCommand = LineFollowerController.STOP;
 
-  // Driving: state changes and motor commands happen under driveLock so a stop is never undone.
+  // State changes and motor commands run under driveLock.
   private final Object driveLock = new Object();
   private final LineFollowerController controller = new LineFollowerController(new LineSteering());
   private final MotorCommandLimiter limiter = new MotorCommandLimiter();
   private final StallBoost stallBoost = new StallBoost();
-  // Gyro heading, so spins know how far the robot really turned.
+  // Gyro heading, so spins know how far the robot turned.
   private final YawTracker yaw = new YawTracker();
-  // Camera tilt from gravity, so the phone can be mounted at any angle.
+  // Camera tilt from gravity.
   private final TiltTracker tilt = new TiltTracker();
   private final SensorEventListener sensorListener =
       new SensorEventListener() {
@@ -122,7 +124,7 @@ public class LineFollowerFragment extends CameraFragment {
   private boolean viewDestroyed;
   private Mat raw;
   private Mat upright;
-  // Small grey copies of this and the last frame, to see if the robot moves.
+  // Small grey copies of this and the last frame, to detect motion.
   private Mat gray;
   private Mat thumb;
   private Mat lastThumb;
@@ -169,7 +171,7 @@ public class LineFollowerFragment extends CameraFragment {
     setupConnectionToggles();
 
     settings = preferencesManager.getLineFollowerSettings();
-    // No speed slider: the speed is set on its own from the line ahead.
+    // No speed slider: speed follows the line ahead.
     settings.baseSpeed = BASE_SPEED;
     setupDriveUi();
     setupSettingsUi();
@@ -203,8 +205,6 @@ public class LineFollowerFragment extends CameraFragment {
           Navigation.findNavController(requireView()).navigate(R.id.open_bluetooth_fragment);
         });
   }
-
-  // ---- Start / Pause / Stop ----
 
   private void setupDriveUi() {
     binding.startButton.setOnClickListener(v -> startRobot());
@@ -250,7 +250,7 @@ public class LineFollowerFragment extends CameraFragment {
     updateStateUi();
   }
 
-  /** Stops on the UI thread; manual override leaves the motors to the controller. */
+  /** Stops on the UI thread; override leaves the motors to the controller. */
   private void stopRobot(StopReason reason) {
     boolean wasRunning;
     synchronized (driveLock) {
@@ -301,7 +301,7 @@ public class LineFollowerFragment extends CameraFragment {
   @Override
   protected void processUSBData(String data) {
     if (vehicle == null || binding == null) return;
-    // Measured wheel speed, live like the other screens.
+    // Measured wheel speed, as on the other screens.
     binding.speedInfo.setText(
         getString(
             R.string.speedInfo,
@@ -333,7 +333,7 @@ public class LineFollowerFragment extends CameraFragment {
     LineFollowerState state = controller.getState();
     setButtonEnabled(binding.startButton, !state.isRunning());
     setButtonEnabled(binding.pauseButton, state.isRunning());
-    // Switching camera mid-drive would stop the robot (no pictures), so only when stopped.
+    // Switching camera mid-drive would stop the robot, so only when stopped.
     setButtonEnabled(binding.cameraToggle, !state.isRunning());
   }
 
@@ -348,7 +348,7 @@ public class LineFollowerFragment extends CameraFragment {
     return text;
   }
 
-  // Round buttons do not grey out on their own, so fade them when disabled.
+  // Round buttons do not grey out, so fade them when disabled.
   private static void setButtonEnabled(View button, boolean enabled) {
     button.setEnabled(enabled);
     button.setAlpha(enabled ? 1f : 0.4f);
@@ -414,18 +414,7 @@ public class LineFollowerFragment extends CameraFragment {
     }
   }
 
-  // ---- Setup section ----
-
   private void setupSettingsUi() {
-    initArraySpinner(binding.modeSpinner, R.array.line_follower_modes);
-    binding.modeSpinner.setSelection(settings.mode.ordinal());
-    onSelected(
-        binding.modeSpinner,
-        position -> {
-          settings.mode = DetectionMode.values()[position];
-          pushSettings();
-        });
-
     colourAdapter = new ColourAdapter();
     binding.colourSpinner.setAdapter(colourAdapter);
     binding.colourSpinner.setSelection(settings.preset.ordinal(), false);
@@ -442,7 +431,7 @@ public class LineFollowerFragment extends CameraFragment {
           colourAdapter.notifyDataSetChanged();
           pushSettings();
         });
-    // Picking Custom again opens the pop-up to change the colour.
+    // Custom again reopens the colour pop-up.
     binding.colourSpinner.setOnReselectedListener(
         position -> {
           if (position == ColorPreset.CUSTOM.ordinal()) showRgbDialog();
@@ -479,40 +468,21 @@ public class LineFollowerFragment extends CameraFragment {
         mirrored);
   }
 
-  // Pop-up to pick the custom line colour with a picker or R, G, B (0-255); starts at yellow.
+  // Pop-up to pick the custom colour by picker or R, G, B (0-255).
   private void showRgbDialog() {
     Context context = requireContext();
-    LinearLayout layout = new LinearLayout(context);
-    layout.setOrientation(LinearLayout.VERTICAL);
     int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-    layout.setPadding(pad, pad, pad, 0);
+    GradientDrawable swatch = new GradientDrawable();
+    swatch.setCornerRadius(pad / 2f);
+    swatch.setStroke(Math.max(1, pad / 16), 0x33000000);
     View preview = new View(context);
-    layout.addView(
-        preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, pad * 3));
+    preview.setBackground(swatch);
     ColorPickerView picker = new ColorPickerView(context);
-    LinearLayout.LayoutParams pickerParams =
-        new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-    pickerParams.topMargin = pad / 2;
-    layout.addView(picker, pickerParams);
     LinearLayout fields = new LinearLayout(context);
-    layout.addView(fields);
-    int[] hints = {
-      R.string.line_follower_red, R.string.line_follower_green, R.string.line_follower_blue
-    };
-    EditText[] inputs = new EditText[3];
-    for (int i = 0; i < 3; i++) {
-      EditText input = new EditText(context);
-      input.setInputType(InputType.TYPE_CLASS_NUMBER);
-      input.setFilters(new InputFilter[] {new InputFilter.LengthFilter(3)});
-      input.setHint(hints[i]);
-      input.setText(String.valueOf(DEFAULT_CUSTOM_RGB[i]));
-      fields.addView(
-          input, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-      inputs[i] = input;
-    }
+    EditText[] inputs = addRgbInputs(fields, pad);
+    LinearLayout layout = arrangeRgbViews(preview, picker, fields, pad);
     Runnable update =
-        () -> preview.setBackgroundColor(Color.rgb(rgb(inputs[0]), rgb(inputs[1]), rgb(inputs[2])));
+        () -> swatch.setColor(Color.rgb(rgb(inputs[0]), rgb(inputs[1]), rgb(inputs[2])));
     boolean[] fromPicker = {false};
     for (EditText input : inputs) {
       input.addTextChangedListener(
@@ -531,7 +501,7 @@ public class LineFollowerFragment extends CameraFragment {
             }
           });
     }
-    // Moving the picker fills the R, G, B boxes at once.
+    // Moving the picker fills the R, G, B boxes.
     picker.setOnColorChangedListener(
         color -> {
           fromPicker[0] = true;
@@ -554,13 +524,71 @@ public class LineFollowerFragment extends CameraFragment {
               pushSettings();
             })
         .setNegativeButton(android.R.string.cancel, null)
-        // Cancel keeps the colour picked before.
+        // Cancel keeps the earlier colour.
         .setOnDismissListener(
             d -> binding.colourSpinner.setSelection(settings.preset.ordinal(), false))
         .show();
   }
 
-  // Number typed in a field, kept inside 0-255; empty counts as 0.
+  private EditText[] addRgbInputs(LinearLayout fields, int pad) {
+    int[] hints = {
+      R.string.line_follower_red, R.string.line_follower_green, R.string.line_follower_blue
+    };
+    EditText[] inputs = new EditText[3];
+    for (int i = 0; i < inputs.length; i++) {
+      EditText input = new EditText(fields.getContext());
+      input.setInputType(InputType.TYPE_CLASS_NUMBER);
+      input.setFilters(new InputFilter[] {new InputFilter.LengthFilter(3)});
+      input.setHint(hints[i]);
+      input.setGravity(Gravity.CENTER);
+      input.setText(String.valueOf(DEFAULT_CUSTOM_RGB[i]));
+      LinearLayout.LayoutParams params =
+          new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+      params.setMargins(pad / 4, 0, pad / 4, 0);
+      fields.addView(input, params);
+      inputs[i] = input;
+    }
+    return inputs;
+  }
+
+  // Landscape puts the picker beside the rest on a short screen.
+  private LinearLayout arrangeRgbViews(View preview, ColorPickerView picker, View fields, int pad) {
+    Context context = requireContext();
+    LinearLayout layout = new LinearLayout(context);
+    layout.setPadding(pad, pad, pad, pad / 2);
+    boolean landscape =
+        getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+    if (landscape) {
+      LinearLayout side = new LinearLayout(context);
+      side.setOrientation(LinearLayout.VERTICAL);
+      side.setGravity(Gravity.CENTER_VERTICAL);
+      side.addView(preview, fullWidth(pad * 3, 0));
+      side.addView(fields, fullWidth(LinearLayout.LayoutParams.WRAP_CONTENT, pad / 2));
+      int pickerWidth = Math.round(200 * getResources().getDisplayMetrics().density);
+      layout.addView(
+          picker,
+          new LinearLayout.LayoutParams(pickerWidth, LinearLayout.LayoutParams.WRAP_CONTENT));
+      LinearLayout.LayoutParams sideParams =
+          new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+      sideParams.setMarginStart(pad);
+      layout.addView(side, sideParams);
+    } else {
+      layout.setOrientation(LinearLayout.VERTICAL);
+      layout.addView(preview, fullWidth(pad * 3, 0));
+      layout.addView(picker, fullWidth(LinearLayout.LayoutParams.WRAP_CONTENT, pad / 2));
+      layout.addView(fields, fullWidth(LinearLayout.LayoutParams.WRAP_CONTENT, pad / 2));
+    }
+    return layout;
+  }
+
+  private static LinearLayout.LayoutParams fullWidth(int height, int topMargin) {
+    LinearLayout.LayoutParams params =
+        new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height);
+    params.topMargin = topMargin;
+    return params;
+  }
+
+  // Number from a field, kept in 0-255; empty counts as 0.
   private static int rgb(EditText input) {
     try {
       return Math.max(0, Math.min(255, Integer.parseInt(input.getText().toString())));
@@ -569,7 +597,7 @@ public class LineFollowerFragment extends CameraFragment {
     }
   }
 
-  // Line colour names; Custom shows a filled circle in its colour only while it is picked.
+  // Line colour names; Custom shows a filled circle only while picked.
   private final class ColourAdapter extends ArrayAdapter<CharSequence> {
     ColourAdapter() {
       super(
@@ -609,8 +637,6 @@ public class LineFollowerFragment extends CameraFragment {
     }
   }
 
-  // ---- Advanced section ----
-
   private void setupAdvancedUi() {
     binding.advancedToggle.setOnCheckedChangeListener(
         (b, checked) ->
@@ -642,7 +668,7 @@ public class LineFollowerFragment extends CameraFragment {
         v -> settings.kD = v,
         v -> getString(R.string.line_follower_damping, v));
 
-    // Also resets values that have no control on screen.
+    // Also resets values with no control on screen.
     binding.resetAdvancedButton.setOnClickListener(
         v -> {
           LineFollowerSettings d = new LineFollowerSettings();
@@ -685,7 +711,7 @@ public class LineFollowerFragment extends CameraFragment {
     String format(double value);
   }
 
-  /** A labelled SeekBar mapped to a value range; changes are applied live. */
+  /** A labelled SeekBar over a value range; changes apply live. */
   private final class Slider {
     final TextView label;
     final SeekBar seek;
@@ -754,16 +780,14 @@ public class LineFollowerFragment extends CameraFragment {
   private void pushSettings() {
     settings.clampSteering();
     pendingSettings.set(settings.copy());
-    // Every change is kept right away, so there is no Save button.
+    // Every change is kept at once; no Save button.
     preferencesManager.setLineFollowerSettings(settings);
   }
-
-  // ---- Lifecycle ----
 
   @Override
   public void onResume() {
     super.onResume();
-    // Speed is dynamic here, so commands are real motor power: no Slow / Normal / Fast scaling.
+    // Commands are real motor power: no Slow / Normal / Fast scaling.
     vehicle.setSpeedMultiplier(Enums.SpeedMode.FAST.getValue());
     SensorManager sensors =
         (SensorManager) requireContext().getSystemService(Context.SENSOR_SERVICE);
@@ -796,7 +820,7 @@ public class LineFollowerFragment extends CameraFragment {
         sendStop();
       }
     }
-    // Give the other screens back the speed mode the user picked.
+    // Give the other screens back the user's speed mode.
     Enums.SpeedMode saved = Enums.SpeedMode.getByID(preferencesManager.getSpeedMode());
     vehicle.setSpeedMultiplier((saved != null ? saved : Enums.SpeedMode.NORMAL).getValue());
     super.onPause();
@@ -822,14 +846,12 @@ public class LineFollowerFragment extends CameraFragment {
     super.onDestroyView();
   }
 
-  // ---- Camera thread ----
-
   @Override
   protected void processFrame(Bitmap image, ImageProxy imageProxy) {
     if (!openCvReady) return;
     long now = SystemClock.elapsedRealtime();
     long frameStartNs = SystemClock.elapsedRealtimeNanos();
-    // Skip frames above the max processing rate to save battery.
+    // Skip frames above the max rate to save battery.
     long minIntervalMs = 1000L / Math.max(1, activeSettings.maxFps) - 3;
     if (now - lastProcessedMs < minIntervalMs) return;
     int rotation = imageProxy.getImageInfo().getRotationDegrees();
@@ -838,12 +860,12 @@ public class LineFollowerFragment extends CameraFragment {
     LineTrackingResult result;
     double motion;
     synchronized (frameLock) {
-      // A late frame after the view is gone must not allocate new buffers.
+      // A late frame after the view is gone must not allocate.
       if (viewDestroyed) return;
       if (raw == null) raw = new Mat();
       if (upright == null) upright = new Mat();
       if (detector == null) detector = new LineDetector();
-      // Reuses the same Mat buffers every frame.
+      // Mat buffers are reused every frame.
       Utils.bitmapToMat(image, raw);
       Mat frame = rotateUpright(raw, rotation, upright);
       if (frame.cols() != imageWidth || frame.rows() != imageHeight) birdsEye = null;
@@ -888,7 +910,7 @@ public class LineFollowerFragment extends CameraFragment {
     updateTiming(now);
   }
 
-  // Mean grey change per pixel since the last frame; NaN on the first frame. Holds frameLock.
+  // Mean grey change per pixel; NaN on the first frame. Holds frameLock.
   private double pictureMotion(Mat frame) {
     if (gray == null) {
       gray = new Mat();
@@ -926,18 +948,18 @@ public class LineFollowerFragment extends CameraFragment {
       } else {
         lowFpsSinceMs = 0;
       }
-      // Last command drove the wheels but the picture did not move: add power.
+      // Driving but the picture did not move: add power.
       boolean driving = before.isRunning() && !isStill(lastCommand);
       double boost = stallBoost.update(driving, motion, now);
       controller.setHeading(yaw.headingDeg());
       Control next = controller.onFrame(result, scale, now);
-      // Lift weak commands so the wheels always turn; spins use fixed power.
+      // Lift weak commands so wheels turn; spins use fixed power.
       boolean spinning = controller.isSpinning();
       double extra =
           spinning ? Math.max(boost, MotorPower.spinRamp(controller.spinMs(now))) : boost;
       Control command = MotorPower.compensate(next, vehicle.getSpeedMultiplier(), extra, spinning);
       LineFollowerState after = controller.getState();
-      // Spinning moves the line far in the image; drop the old positions.
+      // Spinning moves the line far; drop old positions.
       boolean turning =
           after == LineFollowerState.PIVOTING || after == LineFollowerState.CORNER_TURN;
       if (turning && before != after) resetTrackerRequested = true;
@@ -965,7 +987,7 @@ public class LineFollowerFragment extends CameraFragment {
     return c.getLeft() == 0 && c.getRight() == 0;
   }
 
-  // Frame-to-command latency: camera delay (when timestamps are usable) plus processing.
+  // Frame-to-command latency: camera delay (if known) plus processing.
   private void updateLatency(long frameStartNs, long sensorNs) {
     long sentNs = SystemClock.elapsedRealtimeNanos();
     double cameraMs = (frameStartNs - sensorNs) / 1e6;
@@ -974,7 +996,7 @@ public class LineFollowerFragment extends CameraFragment {
     latencyMs = latencyMs <= 0 ? total : 0.8 * latencyMs + 0.2 * total;
   }
 
-  // Floor mapping follows the measured tilt; rebuilt only when it moved enough to matter.
+  // Floor mapping follows the tilt; rebuilt only after a big change.
   private void updateBirdsEye(int width, int height) {
     double tiltDeg = tilt.tiltDeg(lensFacing == CameraSelector.LENS_FACING_FRONT);
     if (birdsEye != null && Math.abs(tiltDeg - birdsEyeTiltDeg) < TILT_REBUILD_DEG) return;
@@ -984,10 +1006,7 @@ public class LineFollowerFragment extends CameraFragment {
 
   private void applySettings(LineFollowerSettings s) {
     activeSettings = s;
-    detector.setMode(s.mode);
     detector.setRange(s.activeRange());
-    detector.setDarkLine(s.isDarkLine());
-    detector.setContrastOffset(s.contrastOffset());
     controller.applySettings(s);
   }
 
@@ -1007,7 +1026,7 @@ public class LineFollowerFragment extends CameraFragment {
     }
   }
 
-  // Two bitmaps in turn so the one on screen is not overwritten while drawn.
+  // Two bitmaps in turn, so the shown one is not overwritten.
   private Bitmap maskBitmap(Mat mask) {
     maskIndex = 1 - maskIndex;
     Bitmap bitmap = maskBitmaps[maskIndex];
@@ -1057,7 +1076,7 @@ public class LineFollowerFragment extends CameraFragment {
     String resolution = String.format(Locale.US, "%dx%d", imageWidth, imageHeight);
     double latency = latencyMs;
     double coveragePct = lineCoverage * 100;
-    // Left and right wheel command, same scale as the other screens; stars when not connected.
+    // Left and right wheel command, as on other screens; stars if not connected.
     String control =
         isConnected()
             ? String.format(Locale.US, "%.0f,%.0f", vehicle.getLeftSpeed(), vehicle.getRightSpeed())

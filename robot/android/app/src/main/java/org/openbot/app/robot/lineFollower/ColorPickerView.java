@@ -11,7 +11,7 @@ import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** Colour picker: a saturation/brightness square above a hue bar. */
+/** Colour picker: saturation/brightness square above a hue bar. */
 public class ColorPickerView extends View {
   public interface OnColorChangedListener {
     void onColorChanged(int color);
@@ -42,11 +42,11 @@ public class ColorPickerView extends View {
     this.listener = listener;
   }
 
-  /** Moves the pickers to this colour; does not call the listener. */
+  /** Moves the pickers to this colour without calling the listener. */
   public void setColor(int color) {
     float[] next = new float[3];
     Color.colorToHSV(color, next);
-    // Grey and black have no hue, so keep the one shown.
+    // Grey has no hue, so keep the shown one.
     if (next[1] > 0 && next[2] > 0) hsv[0] = next[0];
     hsv[1] = next[1];
     hsv[2] = next[2];

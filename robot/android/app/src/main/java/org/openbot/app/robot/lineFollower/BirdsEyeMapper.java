@@ -1,10 +1,10 @@
 package org.openbot.app.robot.lineFollower;
 
-/** Projects image pixels onto the floor using the camera tilt (pinhole model, 0-90 degrees). */
+/** Projects image pixels onto the floor using the camera tilt (0-90 degrees). */
 public final class BirdsEyeMapper {
-  /** Typical horizontal field of view of a phone main camera in landscape. */
+  /** Typical horizontal field of view of a phone camera. */
   public static final double DEFAULT_HFOV_DEG = 65;
-  /** Camera height in cm; only scales distances, angles do not depend on it. */
+  /** Camera height in cm; only scales distances. */
   public static final double DEFAULT_HEIGHT_CM = 15;
 
   private final double cx;
@@ -23,11 +23,11 @@ public final class BirdsEyeMapper {
     height = DEFAULT_HEIGHT_CM;
   }
 
-  /** Writes {lateral, forward} into out; false when the pixel is above the horizon. */
+  /** Writes {lateral, forward} into out; false above the horizon. */
   public boolean toGround(double u, double v, double[] out) {
     double dx = (u - cx) / focal;
     double dy = (v - cy) / focal;
-    // Camera ray rotated by the downward pitch; y points down, z forward.
+    // Ray rotated by the camera pitch; y down, z forward.
     double down = dy * cosPitch + sinPitch;
     double forward = -dy * sinPitch + cosPitch;
     if (down <= 1e-6) return false;

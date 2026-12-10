@@ -102,7 +102,7 @@ public class LineOverlayView extends View {
       else path.moveTo(p[0], p[1]);
       started = true;
     }
-    // Followed line continues to its end point (ring); a corner ahead shows as an orange dot.
+    // The line goes on to its end point (ring); a corner shows as an orange dot.
     if (started && !Float.isNaN(result.endX)) {
       float[] corner = null;
       if (result.hasCorner()) {

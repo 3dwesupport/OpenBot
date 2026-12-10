@@ -37,18 +37,9 @@ public class ColorPresetTest {
   }
 
   @Test
-  public void onlyWhite_isLightLine() {
-    for (ColorPreset preset : ColorPreset.values()) {
-      assertEquals(preset != ColorPreset.WHITE, preset.isDarkLine());
-    }
-  }
-
-  @Test
   public void fromName_fallsBackToBlack() {
     assertEquals(ColorPreset.RED, ColorPreset.fromName("RED"));
     assertEquals(ColorPreset.BLACK, ColorPreset.fromName("nope"));
     assertEquals(ColorPreset.BLACK, ColorPreset.fromName(null));
-    assertEquals(DetectionMode.CONTRAST, DetectionMode.fromName("CONTRAST"));
-    assertEquals(DetectionMode.COLOR, DetectionMode.fromName(null));
   }
 }

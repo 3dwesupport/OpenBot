@@ -1,9 +1,6 @@
 package org.openbot.app.robot.lineFollower;
 
-/**
- * Robot heading from the phone gyroscope. Only the turn around the up axis (from gravity) counts,
- * so it works however the phone is mounted. Degrees; NaN until gravity and gyro are known.
- */
+/** Robot heading in degrees from the gyro; NaN until gravity and gyro known. */
 public class YawTracker {
   private final double[] up = new double[3];
   private boolean hasUp;
@@ -11,7 +8,7 @@ public class YawTracker {
   private boolean hasGyro;
   private double headingDeg = Double.NaN;
 
-  /** Gravity sensor values (any length, device axes). */
+  /** Gravity sensor values in device axes. */
   public synchronized void onGravity(float x, float y, float z) {
     double n = Math.sqrt(x * x + y * y + z * z);
     if (n < 1e-3) return;

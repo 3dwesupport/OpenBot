@@ -154,7 +154,6 @@
     <string name="tile_object_nav">ऑब्जेक्ट ट्रैकिंग</string>
     <string name="tile_line_follower">लाइन फॉलोअर</string>
     <string name="line_follower_opencv_failed">OpenCV लोड नहीं हो सका</string>
-    <string name="line_follower_detection">पहचान</string>
     <string name="line_follower_line_colour">लाइन का रंग</string>
     <string name="line_follower_signal">विलंबता %1$.0f ms  ·  लाइन %2$.0f%%</string>
     <string name="line_follower_custom_title">अपना लाइन रंग (RGB, 0-255)</string>
@@ -191,10 +190,6 @@
     <string name="line_follower_reason_low_fps">फ़ोन बहुत धीमा है (5 fps से कम)</string>
     <string name="line_follower_reason_manual">मैन्युअल ड्राइव ने नियंत्रण लिया</string>
     <string name="line_follower_reason_error">कुछ गलत हो गया</string>
-    <string-array name="line_follower_modes">
-        <item>रंग</item>
-        <item>कंट्रास्ट</item>
-    </string-array>
     <string-array name="line_follower_colours">
         <item>काला</item>
         <item>सफ़ेद</item>

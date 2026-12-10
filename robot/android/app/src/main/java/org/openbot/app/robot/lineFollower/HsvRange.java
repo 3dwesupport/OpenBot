@@ -1,6 +1,6 @@
 package org.openbot.app.robot.lineFollower;
 
-/** HSV range in OpenCV units: H 0-179, S and V 0-255. hMin > hMax means the hue wraps (red). */
+/** OpenCV HSV range: H 0-179, S and V 0-255; hMin > hMax wraps. */
 public final class HsvRange {
   public static final int H_MAX = 179;
   public static final int SV_MAX = 255;
@@ -21,10 +21,10 @@ public final class HsvRange {
     this.vMax = clamp(Math.max(vMin, vMax), SV_MAX);
   }
 
-  /** Saturation (0-255) below this is grey, black or white: the hue does not matter. */
+  /** Below this saturation (0-255) the hue does not matter. */
   public static final int GREY_SATURATION = 60;
 
-  /** Range around an RGB colour (0-255 each); sensitivity 0-100 widens it. */
+  /** Range around an RGB colour; sensitivity 0-100 widens it. */
   public static HsvRange fromRgb(int r, int g, int b, int sensitivity) {
     int[] hsv = toHsv(r, g, b);
     double t = Math.max(0, Math.min(100, sensitivity)) / 100.0;
@@ -45,13 +45,7 @@ public final class HsvRange {
         SV_MAX);
   }
 
-  /** True unless the colour is a light grey or white (then the line is lighter than the floor). */
-  public static boolean isDarkRgb(int r, int g, int b) {
-    int[] hsv = toHsv(r, g, b);
-    return hsv[1] >= GREY_SATURATION || hsv[2] < 128;
-  }
-
-  /** RGB (0-255) to OpenCV HSV: H 0-179, S and V 0-255. */
+  /** RGB (0-255) to OpenCV HSV. */
   static int[] toHsv(int r, int g, int b) {
     int max = Math.max(r, Math.max(g, b));
     int min = Math.min(r, Math.min(g, b));
@@ -74,7 +68,7 @@ public final class HsvRange {
     return hMin > hMax;
   }
 
-  /** Lower bound of the first range: hMin..179 when wrapping, else hMin..hMax. */
+  /** Lower range: hMin..179 when wrapping. */
   public double[] lowerA() {
     return new double[] {hMin, sMin, vMin};
   }
@@ -83,7 +77,7 @@ public final class HsvRange {
     return new double[] {wrapsHue() ? H_MAX : hMax, sMax, vMax};
   }
 
-  /** Second range 0..hMax, only used when the hue wraps. */
+  /** Second range 0..hMax, only when the hue wraps. */
   public double[] lowerB() {
     return new double[] {0, sMin, vMin};
   }

@@ -1,11 +1,8 @@
 package org.openbot.app.robot.lineFollower;
 
-/**
- * Dynamic power: while the wheels are driven but the camera picture does not move, the robot is
- * stuck (e.g. rubber tyres in a turn), so motor power is raised step by step until it moves.
- */
+/** Raises motor power step by step while driving but the picture is still. */
 public class StallBoost {
-  /** Mean grey change per pixel between frames below this means the picture is still. */
+  /** Mean grey change per pixel below this means the picture is still. */
   public static final double STILL_MOTION = 1.5;
   /** Picture still this long while driving = stuck. */
   public static final long STALL_MS = 300;
@@ -19,7 +16,7 @@ public class StallBoost {
   private long stillSinceMs = -1;
   private double boost;
 
-  /** driving: wheels told to move. motion: picture change, NaN when unknown. Returns boost. */
+  /** driving: wheels told to move; motion: NaN when unknown. Returns boost. */
   public double update(boolean driving, double motion, long nowMs) {
     if (!driving || Double.isNaN(motion)) {
       stillSinceMs = -1;

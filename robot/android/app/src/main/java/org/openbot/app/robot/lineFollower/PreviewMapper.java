@@ -1,6 +1,6 @@
 package org.openbot.app.robot.lineFollower;
 
-/** Maps analysis image pixels onto the preview; both are 16:9 with the same view. */
+/** Maps image pixels onto the preview; both are 16:9. */
 public final class PreviewMapper {
   private final float scale;
   private final float offsetX;
@@ -24,7 +24,7 @@ public final class PreviewMapper {
     offsetY = fitStart ? 0 : (viewHeight - shownHeight) / 2f;
   }
 
-  /** Returns {x, y} on the preview for a point in image pixels. */
+  /** Returns {x, y} on the preview for image pixels. */
   public float[] imageToView(float imageX, float imageY) {
     float x = mirrored ? imageWidth - 1 - imageX : imageX;
     return new float[] {x * scale + offsetX, imageY * scale + offsetY};
