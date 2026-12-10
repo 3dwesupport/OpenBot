@@ -1,3 +1,4 @@
+import DropDown
 import UIKit
 
 /// Line Follower panel, laid out like the Autopilot one: swipe down to hide, up to show.
@@ -25,6 +26,7 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
     private let bluetoothButton = UIButton(type: .custom)
     private let cameraButton = UIButton(type: .custom)
     private let colourButton = UIButton(type: .system)
+    private let colourList = DropDown()
     private let speedValue = LineFollowerSettingsView.makeLabel()
     private let resolutionValue = LineFollowerSettingsView.makeLabel(alignment: .right)
     private let advancedStack = UIStackView()
@@ -160,13 +162,8 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
         return bar
     }
 
-    // Colour first, then Bluetooth and camera, like Auto Mode on the other screens.
+    // Bluetooth and camera on the right, like the top row on Android.
     private func makeHeader() -> UIStackView {
-        let title = LineFollowerSettingsView.makeLabel()
-        title.text = Strings.lineFollowerLineColour
-        title.setContentHuggingPriority(.required, for: .horizontal)
-        colourButton.showsMenuAsPrimaryAction = true
-        colourButton.contentHorizontalAlignment = .leading
         for (button, action) in [(bluetoothButton, #selector(bluetoothTapped)), (cameraButton, #selector(cameraTapped))] {
             button.imageView?.contentMode = .scaleAspectFit
             button.addTarget(self, action: action, for: .touchUpInside)
@@ -175,7 +172,21 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
         }
         cameraButton.setImage(Images.frontCamera, for: .normal)
         setBluetoothConnected(isBluetoothConnected)
-        let row = UIStackView(arrangedSubviews: [title, colourButton, bluetoothButton, cameraButton])
+        let row = UIStackView(arrangedSubviews: [UIView(), bluetoothButton, cameraButton])
+        row.spacing = 16
+        row.alignment = .center
+        return row
+    }
+
+    // Own row under Steering, like Android.
+    private func makeColourRow() -> UIStackView {
+        let title = LineFollowerSettingsView.makeLabel()
+        title.text = Strings.lineFollowerLineColour
+        title.setContentHuggingPriority(.required, for: .horizontal)
+        colourButton.contentHorizontalAlignment = .leading
+        colourButton.addTarget(self, action: #selector(colourTapped), for: .touchUpInside)
+        setupColourList()
+        let row = UIStackView(arrangedSubviews: [title, colourButton])
         row.spacing = 16
         row.alignment = .center
         return row
@@ -184,6 +195,7 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
     private func buildContent() {
         addSlider(to: stack, min: 0.2, max: 2, steps: 18, get: { [settings] in settings.steeringGain },
                   set: { [settings] in settings.steeringGain = $0 }, title: Strings.lineFollowerSteering)
+        stack.addArrangedSubview(makeColourRow())
         stack.addArrangedSubview(makeTimingRow())
         stack.addArrangedSubview(makeToggleRow())
         buildAdvanced()
@@ -310,10 +322,25 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
         configuration.contentInsets = .zero
         if settings.preset == .custom { configuration.image = customDot() }
         colourButton.configuration = configuration
-        colourButton.menu = UIMenu(children: ColorPreset.allCases.map { preset in
-            UIAction(title: LineFollowerSettingsView.name(of: preset), image: preset == .custom && settings.preset == .custom ? customDot() : nil,
-                     state: preset == settings.preset ? .on : .off) { [weak self] _ in self?.choose(preset) }
-        })
+    }
+
+    // Same DropDown list as Model and Object on the Autopilot and Object Tracking panels.
+    private func setupColourList() {
+        colourList.anchorView = colourButton
+        colourList.dataSource = ColorPreset.allCases.map { LineFollowerSettingsView.name(of: $0) }
+        // White list like Android's colour spinner; dark in dark mode.
+        colourList.backgroundColor = .systemBackground
+        colourList.textColor = .label
+        colourList.width = 150
+        colourList.selectionAction = { [weak self] index, _ in self?.choose(ColorPreset.allCases[index]) }
+    }
+
+    @objc private func colourTapped() {
+        // Opens under the name, or above it when there is no room below.
+        colourList.bottomOffset = CGPoint(x: 0, y: colourButton.bounds.height)
+        // Ticks the colour in use, also after Custom was cancelled.
+        colourList.selectRow(at: ColorPreset.allCases.firstIndex(of: settings.preset))
+        colourList.show()
     }
 
     private func choose(_ preset: ColorPreset) {
