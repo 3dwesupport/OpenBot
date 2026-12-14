@@ -66,18 +66,16 @@ struct Strings {
 
     // Line Follower
     static var lineFollowerLineColour: String { L10n.string("lineFollowerLineColour") }
-    static var lineFollowerSignal: String { L10n.string("lineFollowerSignal") }
+    static var lineFollowerLatency: String { L10n.string("lineFollowerLatency") }
+    static var lineFollowerCoverage: String { L10n.string("lineFollowerCoverage") }
+    static var lineFollowerResolution: String { L10n.string("lineFollowerResolution") }
     static var lineFollowerCustomTitle: String { L10n.string("lineFollowerCustomTitle") }
     static var lineFollowerRed: String { L10n.string("lineFollowerRed") }
     static var lineFollowerGreen: String { L10n.string("lineFollowerGreen") }
     static var lineFollowerBlue: String { L10n.string("lineFollowerBlue") }
     static var lineFollowerShowMask: String { L10n.string("lineFollowerShowMask") }
     static var lineFollowerSensitivity: String { L10n.string("lineFollowerSensitivity") }
-    static var lineFollowerStart: String { L10n.string("lineFollowerStart") }
-    static var lineFollowerPause: String { L10n.string("lineFollowerPause") }
-    static var lineFollowerStop: String { L10n.string("lineFollowerStop") }
     static var lineFollowerSteering: String { L10n.string("lineFollowerSteering") }
-    static var lineFollowerAdvanced: String { L10n.string("lineFollowerAdvanced") }
     static var lineFollowerResetDefaults: String { L10n.string("lineFollowerResetDefaults") }
     static var lineFollowerDamping: String { L10n.string("lineFollowerDamping") }
     static var lineFollowerMaxCorrection: String { L10n.string("lineFollowerMaxCorrection") }

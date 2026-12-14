@@ -144,7 +144,6 @@ class LineFollowerFragment: CameraController {
         panel.bottomConstraint = bottom
         panel.onChange = { [weak self] in self?.pushSettings() }
         panel.onStart = { [weak self] in self?.startRobot() }
-        panel.onPause = { [weak self] in self?.stopRobot(.paused) }
         panel.onStop = { [weak self] in self?.stopRobot(.user) }
         panel.onBluetooth = { [weak self] in self?.openBluetoothSettings() }
         panel.onCamera = { [weak self] in self?.switchCameraView() }
@@ -163,7 +162,6 @@ class LineFollowerFragment: CameraController {
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(bluetoothChanged), name: .bluetoothConnected, object: nil)
         center.addObserver(self, selector: #selector(bluetoothChanged), name: .bluetoothDisconnected, object: nil)
-        center.addObserver(self, selector: #selector(wheelSpeedChanged), name: .updateLabel, object: nil)
         center.addObserver(self, selector: #selector(updateDataFromControllerApp), name: .updateStringFromControllerApp, object: nil)
         center.addObserver(self, selector: #selector(updateLightsCommandFromControllerApp), name: .updateLightsCommandFromControllerApp, object: nil)
         center.addObserver(self, selector: #selector(toggleRun), name: .toggleNetworks, object: nil)
@@ -231,6 +229,8 @@ class LineFollowerFragment: CameraController {
     private func startRobot() {
         if !isBluetoothConnected {
             showMessage(Strings.lineFollowerConnectFirst)
+            // Puts the Auto Mode switch back off.
+            updateStateUi()
             return
         }
         driveLock.lock()
@@ -391,8 +391,8 @@ class LineFollowerFragment: CameraController {
     // MARK: - Screen updates
 
     private func publish(_ frame: LineFramePipeline.Frame, startMs: Int64, front: Bool) {
-        let average = timing.recordFrame(startMs: startMs, endMs: LineFollowerFragment.nowMs())
-        let statusLine = infoText(frame: frame, averageMs: average)
+        _ = timing.recordFrame(startMs: startMs, endMs: LineFollowerFragment.nowMs())
+        let statusLine = infoText(frame: frame)
         DispatchQueue.main.async { [weak self] in
             guard let self = self, self.isViewLoaded else { return }
             if let mask = frame.mask { self.maskPreview.image = mask }
@@ -402,23 +402,19 @@ class LineFollowerFragment: CameraController {
     }
 
     // Timing, signal and wheel command text, at most every 500 ms.
-    private func infoText(frame: LineFramePipeline.Frame, averageMs: Double) -> (speed: String, resolution: String, signal: String, control: String)? {
+    private func infoText(frame: LineFramePipeline.Frame) -> (speed: String, resolution: String, latency: String, coverage: String)? {
         let now = LineFollowerFragment.nowMs()
         if now - lastUiUpdateMs < LineFollowerFragment.uiUpdateIntervalMs { return nil }
         lastUiUpdateMs = now
-        driveLock.lock()
-        let sent = lastSent
-        driveLock.unlock()
-        return (String(format: "%.0f fps  %.0f ms", timing.fps, averageMs),
+        return (String(format: "%.0f fps", timing.fps),
                 "\(frame.width)x\(frame.height)",
-                String(format: Strings.lineFollowerSignal, timing.latencyMs, frame.coverage * 100),
-                isBluetoothConnected ? "\(sent.left),\(sent.right)" : "xxx,xxx")
+                String(format: "%.0f ms", timing.latencyMs),
+                String(format: "%.0f%%", frame.coverage * 100))
     }
 
-    private func showInfo(_ info: (speed: String, resolution: String, signal: String, control: String)) {
+    private func showInfo(_ info: (speed: String, resolution: String, latency: String, coverage: String)) {
         panel.setTiming(speed: info.speed, resolution: info.resolution)
-        panel.setSignal(info.signal)
-        panel.setControlInfo(info.control)
+        panel.setSignal(latency: info.latency, coverage: info.coverage)
     }
 
     private func updateOverlay(_ frame: LineFramePipeline.Frame, front: Bool) {
@@ -577,13 +573,6 @@ class LineFollowerFragment: CameraController {
     @objc private func bluetoothChanged() {
         DispatchQueue.main.async { [weak self] in
             self?.panel.setBluetoothConnected(isBluetoothConnected)
-            self?.panel.setSpeedInfo(self?.bluetooth.getFormattedRpmShort() ?? "")
-        }
-    }
-
-    @objc private func wheelSpeedChanged() {
-        DispatchQueue.main.async { [weak self] in
-            self?.panel.setSpeedInfo(self?.bluetooth.getFormattedRpmShort() ?? "")
         }
     }
 
