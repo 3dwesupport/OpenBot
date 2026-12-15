@@ -14,6 +14,9 @@
             android:id="@+id/action_mainFragment_to_freeRoamFragment"
             app:destination="@id/freeRoamFragment" />
         <action
+            android:id="@+id/action_mainFragment_to_drawingFragment"
+            app:destination="@id/drawingFragment" />
+        <action
             android:id="@+id/action_mainFragment_to_loggerFragment"
             app:destination="@id/loggerFragment" />
         <action
@@ -46,6 +49,12 @@
         android:name="org.openbot.app.robot.robot.FreeRoamFragment"
         android:label="FreeRoamFragment"
         tools:layout="@layout/fragment_free_roam" />
+
+    <fragment
+        android:id="@+id/drawingFragment"
+        android:name="org.openbot.app.robot.drawing.DrawingFragment"
+        android:label="DrawingFragment"
+        tools:layout="@layout/fragment_drawing" />
 
     <fragment
         android:id="@+id/settingsFragment"

@@ -1,0 +1,182 @@
+package org.openbot.app.robot.drawing;
+
+import java.util.List;
+import org.openbot.app.robot.vehicle.Control;
+
+/**
+ * Steers the robot through a list of waypoints, one after the other.
+ *
+ * <p>Positions are in meters in the frame the robot started in: x to the right, y forward. Heading
+ * is in radians, 0 along y and growing towards x.
+ */
+public final class PathFollower {
+
+  public enum Status {
+    FOLLOWING,
+    FINISHED,
+    OFF_COURSE
+  }
+
+  // Control values are fractions of the full motor command (255), whatever the speed mode.
+  private static final float MAX_SPEED = 0.6f;
+  // Below this the motors only hum.
+  private static final float MIN_SPEED = 0.4f;
+  private static final float TURN_GAIN = 0.6f;
+  private static final float MAX_TURN = 0.4f;
+  private static final float MIN_TURN_IN_PLACE = 0.4f;
+
+  // Beyond this the robot rotates on the spot instead of driving a curve.
+  private static final float TURN_IN_PLACE_ANGLE_RAD = 0.7f;
+  private static final float WAYPOINT_RADIUS_M = 0.08f;
+  // Corners and the end are approached slowly, so the robot doesn't cut or overshoot them.
+  private static final float CORNER_ANGLE_RAD = 0.6f;
+  private static final float CORNER_RADIUS_M = 0.05f;
+  private static final float SLOW_DOWN_DISTANCE_M = 0.30f;
+  // Getting this much further from a waypoint than the closest approach means the robot is lost.
+  private static final float OFF_COURSE_M = 0.30f;
+
+  // Turning in place and starting off need more torque than driving, and how much more depends on
+  // the floor and the battery. If the robot hasn't moved over a window of updates, push harder.
+  private static final int STALL_WINDOW_UPDATES = 10;
+  private static final float STALL_MIN_MOVE_M = 0.01f;
+  private static final float STALL_MIN_TURN_RAD = 0.05f;
+  private static final float BOOST_STEP = 0.05f;
+  private static final float MAX_BOOST = 0.4f;
+
+  private static final Control STOP = new Control(0f, 0f);
+
+  private final List<PathPoint> waypoints;
+  private final boolean[] slowApproach;
+  // Unit vector along the segment that ends at each waypoint.
+  private final PathPoint[] segmentDirections;
+  private int targetIndex = 0;
+  private float closestDistance = Float.MAX_VALUE;
+  private Status status = Status.FOLLOWING;
+
+  private float windowX = 0f;
+  private float windowY = 0f;
+  private float windowHeading = 0f;
+  private int windowUpdates = 0;
+  private float boost = 0f;
+
+  /** @param waypoints in meters from the robot's start, as returned by {@link PathPlanner} */
+  public PathFollower(List<PathPoint> waypoints) {
+    if (waypoints.isEmpty()) throw new IllegalArgumentException("No waypoints to follow");
+    this.waypoints = waypoints;
+    this.slowApproach = findSlowApproachPoints(waypoints);
+    this.segmentDirections = findSegmentDirections(waypoints);
+  }
+
+  public Status getStatus() {
+    return status;
+  }
+
+  /** The control to apply now; stops once the path is finished or the robot is off course. */
+  public Control update(float x, float y, float heading) {
+    if (status != Status.FOLLOWING) return STOP;
+
+    PathPoint robot = new PathPoint(x, y);
+    while (hasReachedTarget(robot)) {
+      if (++targetIndex == waypoints.size()) {
+        status = Status.FINISHED;
+        return STOP;
+      }
+      closestDistance = Float.MAX_VALUE;
+    }
+
+    PathPoint target = waypoints.get(targetIndex);
+    float distance = robot.distanceTo(target);
+    closestDistance = Math.min(closestDistance, distance);
+    if (distance > closestDistance + OFF_COURSE_M) {
+      status = Status.OFF_COURSE;
+      return STOP;
+    }
+
+    trackStall(x, y, heading);
+    float bearing = (float) Math.atan2(target.x - x, target.y - y);
+    return steer(normalizeAngle(bearing - heading), distance);
+  }
+
+  /** Close enough, or already past the waypoint along the segment leading to it. */
+  private boolean hasReachedTarget(PathPoint robot) {
+    PathPoint target = waypoints.get(targetIndex);
+    float radius = slowApproach[targetIndex] ? CORNER_RADIUS_M : WAYPOINT_RADIUS_M;
+    if (robot.distanceTo(target) < radius) return true;
+
+    PathPoint direction = segmentDirections[targetIndex];
+    return (target.x - robot.x) * direction.x + (target.y - robot.y) * direction.y < 0f;
+  }
+
+  private void trackStall(float x, float y, float heading) {
+    if (++windowUpdates < STALL_WINDOW_UPDATES) return;
+
+    float moved = (float) Math.hypot(x - windowX, y - windowY);
+    float turned = Math.abs(normalizeAngle(heading - windowHeading));
+    if (moved < STALL_MIN_MOVE_M && turned < STALL_MIN_TURN_RAD) {
+      boost = Math.min(MAX_BOOST, boost + BOOST_STEP);
+    }
+    windowX = x;
+    windowY = y;
+    windowHeading = heading;
+    windowUpdates = 0;
+  }
+
+  private Control steer(float headingError, float distance) {
+    float turn = clamp(TURN_GAIN * headingError, -MAX_TURN, MAX_TURN);
+    float misalignment = Math.abs(headingError);
+
+    if (misalignment > TURN_IN_PLACE_ANGLE_RAD) {
+      float rotation =
+          Math.copySign(Math.max(MIN_TURN_IN_PLACE + boost, Math.abs(turn)), headingError);
+      return new Control(rotation, -rotation);
+    }
+
+    float speed = MAX_SPEED * (1f - misalignment / TURN_IN_PLACE_ANGLE_RAD);
+    if (slowApproach[targetIndex]) {
+      speed = Math.min(speed, MAX_SPEED * distance / SLOW_DOWN_DISTANCE_M);
+    }
+    speed = Math.max(speed, MIN_SPEED + boost);
+    return new Control(speed + turn, speed - turn);
+  }
+
+  private static boolean[] findSlowApproachPoints(List<PathPoint> waypoints) {
+    boolean[] slowApproach = new boolean[waypoints.size()];
+    PathPoint previous = new PathPoint(0f, 0f);
+    for (int i = 0; i < waypoints.size() - 1; i++) {
+      PathPoint current = waypoints.get(i);
+      PathPoint next = waypoints.get(i + 1);
+      float incoming = (float) Math.atan2(current.x - previous.x, current.y - previous.y);
+      float outgoing = (float) Math.atan2(next.x - current.x, next.y - current.y);
+      slowApproach[i] = Math.abs(normalizeAngle(outgoing - incoming)) > CORNER_ANGLE_RAD;
+      previous = current;
+    }
+    slowApproach[waypoints.size() - 1] = true;
+    return slowApproach;
+  }
+
+  private static PathPoint[] findSegmentDirections(List<PathPoint> waypoints) {
+    PathPoint[] directions = new PathPoint[waypoints.size()];
+    PathPoint previous = new PathPoint(0f, 0f);
+    for (int i = 0; i < waypoints.size(); i++) {
+      PathPoint current = waypoints.get(i);
+      float length = previous.distanceTo(current);
+      directions[i] =
+          length == 0f
+              ? new PathPoint(0f, 0f)
+              : new PathPoint((current.x - previous.x) / length, (current.y - previous.y) / length);
+      previous = current;
+    }
+    return directions;
+  }
+
+  /** Maps an angle to (-pi, pi]. */
+  private static float normalizeAngle(float angle) {
+    double twoPi = 2 * Math.PI;
+    double wrapped = angle - twoPi * Math.floor((angle + Math.PI) / twoPi);
+    return (float) (wrapped == -Math.PI ? Math.PI : wrapped);
+  }
+
+  private static float clamp(float value, float min, float max) {
+    return Math.max(min, Math.min(max, value));
+  }
+}

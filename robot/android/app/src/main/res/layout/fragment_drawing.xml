@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  tools:context=".drawing.DrawingFragment">
+
+  <android.opengl.GLSurfaceView
+    android:id="@+id/surfaceView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_gravity="center" />
+
+  <org.openbot.app.robot.drawing.DrawingView
+    android:id="@+id/drawingView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent" />
+
+  <TextView
+    android:id="@+id/status"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="top"
+    android:background="@color/semi_transparent"
+    android:padding="12dp"
+    android:textColor="@color/white_text"
+    android:textSize="16sp" />
+
+  <com.google.android.material.floatingactionbutton.FloatingActionButton
+    android:id="@+id/clear"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|start"
+    android:layout_margin="24dp"
+    android:contentDescription="@string/drawing_clear"
+    android:src="@drawable/ic_delete_24"
+    android:tint="@android:color/white"
+    android:visibility="gone" />
+
+  <com.google.android.material.floatingactionbutton.FloatingActionButton
+    android:id="@+id/start"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginBottom="24dp"
+    android:contentDescription="@string/start"
+    android:src="@drawable/ic_play_arrow"
+    android:tint="@android:color/white"
+    android:visibility="gone" />
+
+  <com.google.android.material.floatingactionbutton.FloatingActionButton
+    android:id="@+id/stop"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginBottom="24dp"
+    android:backgroundTint="@android:color/holo_red_dark"
+    android:contentDescription="@string/stop"
+    android:src="@drawable/ic_stop"
+    android:tint="@android:color/white"
+    android:visibility="gone" />
+
+</FrameLayout>

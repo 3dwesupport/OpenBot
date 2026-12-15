@@ -84,6 +84,14 @@
     <string name="point_goal_watchdog">Der Roboter wurde angehalten, weil die App nicht mehr reagiert hat.</string>
     <string name="point_goal_arcore_failure">ARCore-Fehler. Stellen Sie sicher, dass Ihr Gerät kompatibel ist und ARCore installiert ist.</string>
     <string name="point_goal_model_failure">Die Navigationssteuerung konnte nicht initialisiert werden.</string>
+    <string name="drawing_hint">Zeichne eine Linie im Raster. Der Roboter startet am ersten Punkt und blickt nach oben.</string>
+    <string name="drawing_ready">Stelle den Roboter an den Anfang der Linie, nach oben ausgerichtet, und drücke Start.</string>
+    <string name="drawing_too_short">Die Linie ist zu kurz. Zeichne eine längere Linie.</string>
+    <string name="drawing_not_tracking">Noch kein Tracking. Bewege das Handy langsam und versuche es erneut.</string>
+    <string name="drawing_driving">Der Roboter zeichnet die Linie. Drücke Stopp zum Abbrechen.</string>
+    <string name="drawing_finished">Fertig. Drücke Start, um sie erneut zu zeichnen, oder zeichne eine neue Linie.</string>
+    <string name="drawing_off_course">Der Roboter ist vom Pfad abgekommen und wurde gestoppt.</string>
+    <string name="drawing_clear">Zeichnung löschen</string>
     <string name="no_initial_ar_core_pose">Keine anfängliche AR-Core-Pose.</string>
     <string name="ar_core_session_paused">AR-Core-Sitzung pausiert.</string>
     <string name="tips_connect_timeout">Verbindungs-Timeout</string>
@@ -153,6 +161,7 @@
     <string name="tile_autopilot">Autopilot</string>
     <string name="tile_object_nav">Objekt-&#8203;Verfolgung</string>
     <string name="tile_point_goal_navigation">Ziel-&#8203;Navigation</string>
+    <string name="tile_drawing">Zeichnen</string>
     <string name="tile_model_management">Modell-&#8203;Verwaltung</string>
     <string name="tile_default_mode">Standard</string>
 

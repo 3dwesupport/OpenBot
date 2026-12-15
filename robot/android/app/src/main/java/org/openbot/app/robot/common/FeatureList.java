@@ -23,6 +23,7 @@ public class FeatureList {
   public static final String GAME = "Game";
   public static final String FREE_ROAM = "Free Roam";
   public static final String AR_MODE = "AR Mode";
+  public static final String DRAWING = "Drawing";
 
   // Data Collection
   public static final String DATA_COLLECTION = "Data Collection";
@@ -101,6 +102,8 @@ public class FeatureList {
             R.string.tile_point_goal_navigation,
             R.drawable.ic_baseline_golf_course,
             "#1BBFBF"));
+    subCategories.add(
+        new SubCategory(DRAWING, R.string.tile_drawing, R.drawable.ic_draw, "#E5A663"));
     subCategories.add(
         new SubCategory(
             MODEL_MANAGEMENT,

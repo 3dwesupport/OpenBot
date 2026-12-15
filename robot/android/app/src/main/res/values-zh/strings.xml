@@ -84,6 +84,14 @@
     <string name="point_goal_watchdog">应用无响应，机器人已停止。</string>
     <string name="point_goal_arcore_failure">ARCore 出错。请确认您的设备兼容并已安装 ARCore。</string>
     <string name="point_goal_model_failure">无法初始化导航策略。</string>
+    <string name="drawing_hint">在网格内画一条线。机器人从第一个点出发，朝向上方。</string>
+    <string name="drawing_ready">将机器人放在线的起点，朝向上方，然后按开始。</string>
+    <string name="drawing_too_short">线条太短。请画一条更长的线。</string>
+    <string name="drawing_not_tracking">尚未开始追踪。请缓慢移动手机后重试。</string>
+    <string name="drawing_driving">正在绘制线条。按停止可取消。</string>
+    <string name="drawing_finished">完成。按开始可再次绘制，或画一条新线。</string>
+    <string name="drawing_off_course">机器人偏离了路径，已被停止。</string>
+    <string name="drawing_clear">清除绘图</string>
     <string name="no_initial_ar_core_pose">没有初始 AR Core 姿态。</string>
     <string name="ar_core_session_paused">AR Core 会话已暂停。</string>
     <string name="tips_connect_timeout">连接超时</string>
@@ -153,6 +161,7 @@
     <string name="tile_autopilot">自动驾驶</string>
     <string name="tile_object_nav">物体追踪</string>
     <string name="tile_point_goal_navigation">目标点导航</string>
+    <string name="tile_drawing">绘图</string>
     <string name="tile_model_management">模型管理</string>
     <string name="tile_default_mode">默认</string>
 

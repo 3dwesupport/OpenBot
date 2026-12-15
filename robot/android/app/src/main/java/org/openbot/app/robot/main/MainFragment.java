@@ -56,6 +56,11 @@ public class MainFragment extends Fragment implements OnItemClickListener<SubCat
             .navigate(R.id.action_mainFragment_to_freeRoamFragment);
         break;
 
+      case FeatureList.DRAWING:
+        Navigation.findNavController(requireView())
+            .navigate(R.id.action_mainFragment_to_drawingFragment);
+        break;
+
       case FeatureList.DATA_COLLECTION:
         Navigation.findNavController(requireView())
             .navigate(R.id.action_mainFragment_to_loggerFragment);

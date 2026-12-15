@@ -84,6 +84,14 @@
     <string name="point_goal_watchdog">ऐप ने जवाब देना बंद कर दिया, इसलिए रोबोट रोक दिया गया।</string>
     <string name="point_goal_arcore_failure">ARCore त्रुटि। सुनिश्चित करें कि आपका डिवाइस संगत है और ARCore इंस्टॉल है।</string>
     <string name="point_goal_model_failure">नेविगेशन पॉलिसी शुरू नहीं हो सकी।</string>
+    <string name="drawing_hint">ग्रिड के अंदर एक रेखा खींचें। रोबोट पहले बिंदु से ऊपर की ओर मुँह करके शुरू करेगा।</string>
+    <string name="drawing_ready">रोबोट को रेखा की शुरुआत पर ऊपर की ओर मुँह करके रखें, फिर स्टार्ट दबाएँ।</string>
+    <string name="drawing_too_short">यह रेखा बहुत छोटी है। लंबी रेखा खींचें।</string>
+    <string name="drawing_not_tracking">अभी ट्रैकिंग नहीं हो रही है। फ़ोन को धीरे-धीरे हिलाएँ और फिर कोशिश करें।</string>
+    <string name="drawing_driving">रोबोट रेखा बना रहा है। रद्द करने के लिए स्टॉप दबाएँ।</string>
+    <string name="drawing_finished">हो गया। दोबारा बनाने के लिए स्टार्ट दबाएँ, या नई रेखा खींचें।</string>
+    <string name="drawing_off_course">रोबोट रास्ते से भटक गया और उसे रोक दिया गया।</string>
+    <string name="drawing_clear">ड्रॉइंग मिटाएँ</string>
     <string name="no_initial_ar_core_pose">कोई प्रारंभिक AR Core पोज़ नहीं।</string>
     <string name="ar_core_session_paused">AR Core सत्र रोका गया।</string>
     <string name="tips_connect_timeout">कनेक्ट टाइमआउट</string>
@@ -153,6 +161,7 @@
     <string name="tile_autopilot">ऑटोपायलट</string>
     <string name="tile_object_nav">ऑब्जेक्ट ट्रैकिंग</string>
     <string name="tile_point_goal_navigation">लक्ष्य नेविगेशन</string>
+    <string name="tile_drawing">ड्रॉइंग</string>
     <string name="tile_model_management">मॉडल प्रबंधन</string>
     <string name="tile_default_mode">डिफ़ॉल्ट</string>
 

@@ -104,6 +104,14 @@
     <string name="point_goal_watchdog">The robot was stopped because the app stopped responding.</string>
     <string name="point_goal_arcore_failure">ARCore failure. Make sure that your device is compatible and the ARCore SDK is installed.</string>
     <string name="point_goal_model_failure">Navigation policy could not be initialized.</string>
+    <string name="drawing_hint">Draw one line inside the grid. The robot starts at its first point, facing up.</string>
+    <string name="drawing_ready">Place the robot at the start of the line, facing up, then press Start.</string>
+    <string name="drawing_too_short">That line is too short. Draw a longer line.</string>
+    <string name="drawing_not_tracking">Not tracking yet. Move the phone slowly and try again.</string>
+    <string name="drawing_driving">Drawing the line. Press Stop to cancel.</string>
+    <string name="drawing_finished">Done. Press Start to draw it again, or draw a new line.</string>
+    <string name="drawing_off_course">The robot left the path and was stopped.</string>
+    <string name="drawing_clear">Clear drawing</string>
     <string name="no_initial_ar_core_pose">No initial AR Core pose.</string>
     <string name="ar_core_session_paused">AR Core session paused.</string>
     <string name="start">Start</string>
@@ -244,6 +252,7 @@
     <string name="tile_autopilot">Autopilot</string>
     <string name="tile_object_nav">Object Tracking</string>
     <string name="tile_point_goal_navigation">Point Goal Navigation</string>
+    <string name="tile_drawing">Drawing</string>
     <string name="tile_model_management">Model Management</string>
     <string name="tile_default_mode">Default</string>
 
