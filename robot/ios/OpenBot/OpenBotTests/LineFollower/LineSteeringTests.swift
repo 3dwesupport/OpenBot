@@ -154,6 +154,25 @@ final class LineSteeringTests: XCTestCase {
         XCTAssertEqual(c.getLeft(), 0.2, accuracy: 1e-6)
     }
 
+    func testSlowBendAheadNeverStopsBothWheels() {
+        s.baseSpeed = 0.3
+        steering.apply(s)
+        for scale in [1, 0.6, 0.4] {
+            for bend in [0.0, 30, 60] {
+                steering.reset()
+                let c = compute(line(13, -5, bend), scale, 0)
+                // The outer wheel always turns; only the inner one may be slow in a turn.
+                XCTAssertTrue(Double(max(c.getLeft(), c.getRight())) >= MotorPower.deadzone)
+            }
+        }
+    }
+
+    func testZeroSpeedScaleStillStops() {
+        let c = compute(line(0, 0), 0, 0)
+        XCTAssertEqual(c.getLeft(), 0, accuracy: 1e-6)
+        XCTAssertEqual(c.getRight(), 0, accuracy: 1e-6)
+    }
+
     func testMixKeepsTheTurnAtTopSpeed() {
         let c = LineSteering.mix(0.9, 0.3, -1, 1)
         XCTAssertEqual(c.getLeft(), 1.0, accuracy: 1e-6)

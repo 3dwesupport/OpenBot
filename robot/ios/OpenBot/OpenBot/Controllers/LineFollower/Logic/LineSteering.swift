@@ -25,6 +25,8 @@ final class LineSteering {
     static let smoothBand = 0.15
     /// Share of a small turn change applied per frame; 1 = no smoothing.
     static let smoothing = 0.5
+    /// Least forward speed while following, so no wheel falls in the motor dead zone.
+    static let minDrive = 0.15
     /// Forward speed while the line is lost on a straight.
     static let searchSpeed = 0.25
 
@@ -78,6 +80,8 @@ final class LineSteering {
         // Turn above half the max: slow down more, inner wheel may reverse.
         let sharp = LineMath.clamp((abs(turn) / s.maxCorrection - 0.5) / 0.5, 0, 1)
         base *= 1 - LineSteering.turnSlowdown * sharp
+        // Slowing down for bends or a slow phone must never stop the wheels.
+        if edge < 1 && speedScale > 0 { base = Swift.max(base, Swift.min(LineSteering.minDrive, s.baseSpeed)) }
         let minSpeed = Swift.min(s.minSpeed, -LineSteering.pivotReverse * sharp)
         return LineSteering.mix(base, turn, minSpeed, s.maxSpeed)
     }

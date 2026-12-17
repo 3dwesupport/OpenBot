@@ -21,7 +21,7 @@ final class LineFollowerController {
     /// Robot stands still this long before turning.
     static let pivotStopMs: Int64 = 150
     /// Turning this long without the line: line ended.
-    static let pivotTimeoutMs: Int64 = 3000
+    static let pivotTimeoutMs: Int64 = 6000
     /// Corner turn starts at this picture row (1 = bottom edge).
     static let cornerTriggerRow = 0.65
     /// Slowing down starts at this corner row.
@@ -52,6 +52,10 @@ final class LineFollowerController {
     static let calmBeforeDeg = 60.0
     /// Gyro: spin stays calm until this far past the corner angle.
     static let calmAfterDeg = 30.0
+    /// Frames that must agree on a corner side before it is kept after the corner.
+    static let cornerSideVotes = 2
+    /// Line seen this many frames in a row without a corner: forget the corner side.
+    static let sideForgetFrames = 10
     /// Weight of the old mean per frame.
     static let confidenceSmoothing = 0.5
 
@@ -83,6 +87,11 @@ final class LineFollowerController {
     private var lastCornerRow = 0.0
     private var cornerKnown = false
     private var cornerMissed = 0
+    // Frames that saw the corner on the right minus on the left.
+    private var cornerVotes = 0
+    // Side of the last corner seen, kept until the line is found again; 0 = unknown.
+    private var cornerSide = 0.0
+    private var cornerSeenMs: Int64 = 0
     // Spin start time; spin power grows the longer it lasts.
     private var spinStartMs: Int64 = 0
     // Gyro heading (degrees) now and at spin start; NaN without gyro.
@@ -146,6 +155,8 @@ final class LineFollowerController {
             cornerFrames = 0
             cornerKnown = false
             cornerMissed = 0
+            cornerVotes = 0
+            cornerSide = 0
             lastEndPct = .nan
             currentState = .tracking
             currentReason = .none
@@ -187,9 +198,20 @@ final class LineFollowerController {
                 // A missed frame only lowers the count.
                 cornerFrames = cornerSeen ? cornerFrames + 1 : Swift.max(0, cornerFrames - 1)
                 cornerMissed = cornerSeen ? 0 : cornerMissed + 1
+                if nowMs - cornerSeenMs > LineFollowerController.cornerMemoryMs { cornerVotes = 0 }
+                if cornerSeen {
+                    cornerVotes += Int(LineMath.signum(r.cornerTurnDeg))
+                    cornerSeenMs = nowMs
+                    if abs(cornerVotes) >= LineFollowerController.cornerSideVotes {
+                        cornerSide = LineMath.signum(Double(cornerVotes))
+                    }
+                }
+                // A steady line with no corner: the old corner is behind us.
+                if r.detected && cornerMissed >= LineFollowerController.sideForgetFrames { cornerSide = 0 }
                 if cornerSeen && cornerFrames >= LineFollowerController.cornerConfirmFrames {
                     cornerKnown = true
-                    lastCornerDirection = LineMath.signum(r.cornerTurnDeg)
+                    // One bad frame must not flip the side; a tie uses this frame.
+                    lastCornerDirection = LineMath.signum(cornerVotes != 0 ? Double(cornerVotes) : r.cornerTurnDeg)
                     lastCornerTurn = abs(r.cornerTurnDeg)
                     lastCornerMs = nowMs
                     lastCornerRow = r.cornerRowPct
@@ -284,6 +306,7 @@ final class LineFollowerController {
 
     private func recover(_ r: LineTrackingResult, _ speedScale: Double, _ nowMs: Int64) -> Control {
         steering.reset()
+        cornerSide = 0
         currentState = .recovering
         recoverStartMs = nowMs
         let drive = steering.compute(r, speedScale: speedScale * 0.4, timeMs: r.timestampMs)
@@ -305,6 +328,11 @@ final class LineFollowerController {
     private func turnSide(_ nowMs: Int64) -> Double {
         guard let drive = lastDrive else { return 0 }
         if cornerRecent(nowMs) && lastCornerDirection != 0 { return lastCornerDirection }
+        // Corner side kept until the line is found again; a single sighting only briefly.
+        if cornerSide != 0 { return cornerSide }
+        if cornerVotes != 0 && nowMs - cornerSeenMs <= LineFollowerController.cornerMemoryMs {
+            return LineMath.signum(Double(cornerVotes))
+        }
         if abs(lastEndPct) >= LineFollowerController.sidePosition { return LineMath.signum(lastEndPct) }
         if abs(lastPosition) >= LineFollowerController.sidePosition { return LineMath.signum(lastPosition) }
         let diff = Double(drive.getLeft() - drive.getRight())
@@ -335,6 +363,8 @@ final class LineFollowerController {
             ? LineFollowerController.sharpCornerCreepMs
             : LineFollowerController.cornerCreepMs
         cornerKnown = false
+        cornerVotes = 0
+        cornerSide = 0
         leftOldLine = false
         cornerFrames = 0
         steering.reset()

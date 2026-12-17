@@ -159,6 +159,13 @@ final class LineFollowerControllerTests: XCTestCase {
                            cornerTurnDeg: -90, cornerRowPct: rowPct)
     }
 
+    private static func withRightCorner(_ t: Int64, _ rowPct: Double) -> LineTrackingResult {
+        LineTrackingResult(detected: true, roiFound: [true, true, true], centroidX: zeros, centroidY: zeros,
+                           positionPct: 0, angleDeg: 0, curveDeg: 90, confidence: 1, timestampMs: t,
+                           endX: 260, endY: 90, cornerX: 160, cornerY: Float(rowPct * 180),
+                           cornerTurnDeg: 90, cornerRowPct: rowPct)
+    }
+
     private static func tilted(_ t: Int64, _ angleDeg: Double) -> LineTrackingResult {
         result([true, true, true], 0, angleDeg, 0, 1, t)
     }
@@ -206,6 +213,58 @@ final class LineFollowerControllerTests: XCTestCase {
         _ = frame(Self.lost(200), 1, 200)
         XCTAssertEqual(controller.state, .pivoting)
         let c = frame(Self.lost(spinTime(200)), 1, spinTime(200))
+        XCTAssertTrue(c.getLeft() < 0 && c.getRight() > 0)
+    }
+
+    func testCornerSeenOnceStillSetsTheTurnSide() {
+        startRunning()
+        _ = frame(Self.withCorner(0, 0.4, 0), 1, 0)
+        // Fast robot: only the corner tip is left, on the other side.
+        _ = frame(Self.seenRight(50), 1, 50)
+        _ = frame(Self.lost(100), 1, 100)
+        XCTAssertEqual(controller.state, .pivoting)
+        let c = frame(Self.lost(spinTime(100)), 1, spinTime(100))
+        XCTAssertTrue(c.getLeft() < 0 && c.getRight() > 0)
+    }
+
+    func testKnownCornerSideIsKeptUntilTheLineIsFoundAgain() {
+        startRunning()
+        _ = frame(Self.withCorner(0, 0.4, 0), 1, 0)
+        _ = frame(Self.withCorner(50, 0.4, 0), 1, 50)
+        // Long after the corner (well past its memory time) the line is on the right, then gone.
+        for i in 1...5 {
+            let t = Int64(i * 400 + 50)
+            _ = frame(Self.seenRight(t), 1, t)
+        }
+        _ = frame(Self.lost(2450), 1, 2450)
+        XCTAssertEqual(controller.state, .pivoting)
+        let c = frame(Self.lost(spinTime(2450)), 1, spinTime(2450))
+        XCTAssertTrue(c.getLeft() < 0 && c.getRight() > 0)
+    }
+
+    func testCornerSideIsForgottenAfterASteadyLine() {
+        startRunning()
+        _ = frame(Self.withCorner(0, 0.4, 0), 1, 0)
+        _ = frame(Self.withCorner(25, 0.4, 0), 1, 25)
+        let frames = C.sideForgetFrames + 2
+        for i in 1...frames {
+            let t = Int64(i * 100)
+            _ = frame(Self.seenRight(t), 1, t)
+        }
+        let t = Int64((frames + 1) * 100)
+        _ = frame(Self.lost(t), 1, t)
+        let c = frame(Self.lost(spinTime(t)), 1, spinTime(t))
+        // No corner any more: the line was on the right, so it spins right.
+        XCTAssertTrue(c.getLeft() > 0 && c.getRight() < 0)
+    }
+
+    func testOneWrongCornerFrameDoesNotFlipTheTurn() {
+        startRunning()
+        for t in [Int64(0), 50, 100] { _ = frame(Self.withCorner(t, 0.5, 0), 1, t) }
+        _ = frame(Self.withRightCorner(150, 0.85), 1, 150)
+        XCTAssertEqual(controller.state, .cornerTurn)
+        let spinAt = 150 + C.cornerCreepMs + C.pivotStopMs
+        let c = frame(Self.lost(spinAt), 1, spinAt)
         XCTAssertTrue(c.getLeft() < 0 && c.getRight() > 0)
     }
 
