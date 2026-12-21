@@ -128,7 +128,10 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
         if shouldStartCamera() {
             videoOutput = AVCaptureVideoDataOutput()
             captureSession = AVCaptureSession()
-            if captureSession.canSetSessionPreset(.hd1280x720) {
+            let preset = preferredSessionPreset()
+            if captureSession.canSetSessionPreset(preset) {
+                captureSession.sessionPreset = preset
+            } else if captureSession.canSetSessionPreset(.hd1280x720) {
                 captureSession.sessionPreset = .hd1280x720
             }
             
@@ -148,21 +151,7 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
                 }
             }
 
-            do {
-                try backCamera.lockForConfiguration()
-                if backCamera.isFocusPointOfInterestSupported {
-                    backCamera.focusMode = AVCaptureDevice.FocusMode.autoFocus
-                }
-                if backCamera.isExposurePointOfInterestSupported {
-                    backCamera.exposureMode = AVCaptureDevice.ExposureMode.autoExpose
-
-                }
-                backCamera.unlockForConfiguration()
-
-            } catch {
-                // Handle errors here
-                print("There was an error focusing the device's camera")
-            }
+            configureCaptureDevice(backCamera)
 
             do {
                 // Set the pixel format to receive
@@ -320,6 +309,31 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
         }
     }
 
+    /// Camera picture size for this screen; 1280x720 unless a screen needs another.
+    func preferredSessionPreset() -> AVCaptureSession.Preset {
+        .hd1280x720
+    }
+
+    /// Focus and exposure of the camera when the screen opens: adjusted once, then kept.
+    func configureCaptureDevice(_ device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            if device.isFocusPointOfInterestSupported {
+                device.focusMode = AVCaptureDevice.FocusMode.autoFocus
+            }
+            if device.isExposurePointOfInterestSupported {
+                device.exposureMode = AVCaptureDevice.ExposureMode.autoExpose
+            }
+            device.unlockForConfiguration()
+        } catch {
+            print("There was an error focusing the device's camera")
+        }
+    }
+
+    /// Called after switching between front and back camera; nothing by default.
+    func didSwitchCamera(to device: AVCaptureDevice) {
+    }
+
     /// Switch between front camera and back camera
     func switchCameraView() {
         guard let captureSession = captureSession, !captureSession.inputs.isEmpty else { return }
@@ -343,6 +357,7 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
         captureSession.removeInput(currentCameraInput)
         do {
             try captureSession.addInput(AVCaptureDeviceInput(device: newCamera))
+            didSwitchCamera(to: newCamera)
             // Re-apply orientation after camera switch as iOS resets it to default on new input
             if let connection = videoOutput.connection(with: .video),
                connection.isVideoOrientationSupported {

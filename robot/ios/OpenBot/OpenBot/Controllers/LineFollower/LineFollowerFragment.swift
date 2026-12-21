@@ -14,6 +14,8 @@ class LineFollowerFragment: CameraController {
     private static let manualOverrideMin: Float = 0.05
     // Commands are real motor power: no Slow / Normal / Fast scaling.
     private static let motorScale = SpeedMode.FAST.rawValue
+    // Robot type unknown: ask the board again after this long.
+    private static let typeRequestIntervalMs: Int64 = 2000
 
     private let bluetooth = bluetoothDataController.shared
     private let gameController = GameController.shared
@@ -31,6 +33,10 @@ class LineFollowerFragment: CameraController {
     private var lastCommand = LineFollowerController.stop
     private var lastSent = (left: 0, right: 0)
     private var lowFpsSinceMs: Int64 = 0
+    // Motor power limits of the connected robot type; default until the board answers.
+    private var robotProfile = MotorPower.defaultProfile
+    // Main thread only.
+    private var lastTypeRequestMs: Int64 = 0
 
     // Processing queue state.
     private let processingQueue = DispatchQueue(label: "openbot.linefollower.processingqueue")
@@ -260,6 +266,7 @@ class LineFollowerFragment: CameraController {
     }
 
     private func checkWatchdog() {
+        updateRobotProfile()
         driveLock.lock()
         let stopped = controller.check(nowMs: LineFollowerFragment.nowMs(), lastFrameMs: lastProcessedMs, connected: isBluetoothConnected)
         if stopped { sendStop() }
@@ -268,6 +275,23 @@ class LineFollowerFragment: CameraController {
     }
 
     // MARK: - Motors
+
+    // Main thread (Bluetooth replies arrive there). The type is only known once the board
+    // answers its `f` request, so ask again until it does, like Android's MotorDriver.
+    private func updateRobotProfile() {
+        guard isBluetoothConnected else { return }
+        if let type = MotorPower.robotType(fromInfo: bluetooth.robotInfo) {
+            let profile = MotorPower.forRobot(type)
+            driveLock.lock()
+            robotProfile = profile
+            driveLock.unlock()
+            return
+        }
+        let now = LineFollowerFragment.nowMs()
+        if now - lastTypeRequestMs < LineFollowerFragment.typeRequestIntervalMs { return }
+        lastTypeRequestMs = now
+        bluetooth.sendData(payload: "f\n")
+    }
 
     // Caller holds driveLock.
     private func sendStop() {
@@ -281,6 +305,7 @@ class LineFollowerFragment: CameraController {
 
     // Caller holds driveLock.
     private func sendMotor(_ control: Control) {
+        let control = MotorPower.limit(control, multiplier: Int(LineFollowerFragment.motorScale), profile: robotProfile)
         let left = Int((max(-1, min(1, control.getLeft())) * LineFollowerFragment.motorScale).rounded())
         let right = Int((max(-1, min(1, control.getRight())) * LineFollowerFragment.motorScale).rounded())
         bluetooth.sendData(payload: "c\(left),\(right)\n")
@@ -288,6 +313,34 @@ class LineFollowerFragment: CameraController {
     }
 
     // MARK: - Camera frames
+
+    // Small pictures like Android's 320x180 analysis size: less to copy and shrink every frame.
+    override func preferredSessionPreset() -> AVCaptureSession.Preset {
+        .iFrame960x540
+    }
+
+    // Keeps adjusting while the robot drives into shadows or light, like Android's camera.
+    override func configureCaptureDevice(_ device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+        } catch {
+            return
+        }
+        if device.isFocusModeSupported(.continuousAutoFocus) {
+            device.focusMode = .continuousAutoFocus
+        }
+        if device.isExposureModeSupported(.continuousAutoExposure) {
+            device.exposureMode = .continuousAutoExposure
+        }
+        if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+            device.whiteBalanceMode = .continuousAutoWhiteBalance
+        }
+        device.unlockForConfiguration()
+    }
+
+    override func didSwitchCamera(to device: AVCaptureDevice) {
+        configureCaptureDevice(device)
+    }
 
     override func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
@@ -369,8 +422,9 @@ class LineFollowerFragment: CameraController {
     private func sendDrive(_ next: Control, before: LineFollowerState, after: LineFollowerState, boost: Double, nowMs: Int64, cameraDelayMs: Double) {
         // Lift weak commands so wheels turn; spins use fixed power.
         let spinning = controller.isSpinning
-        let extra = spinning ? max(boost, MotorPower.spinRamp(controller.spinMs(nowMs: nowMs))) : boost
-        let command = MotorPower.compensate(next, multiplier: Int(LineFollowerFragment.motorScale), boost: extra, spin: spinning)
+        let extra = spinning ? max(boost, MotorPower.spinRamp(controller.spinMs(nowMs: nowMs), profile: robotProfile)) : boost
+        let command = MotorPower.compensate(next, multiplier: Int(LineFollowerFragment.motorScale), boost: extra, spin: spinning,
+                                            profile: robotProfile)
         // Spinning moves the line far; drop old positions.
         if (after == .pivoting || after == .cornerTurn) && before != after { pipeline.requestTrackerReset() }
         if after.isRunning {

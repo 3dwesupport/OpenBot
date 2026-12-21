@@ -5,13 +5,15 @@ final class LinePath {
     /// Pixels are grouped in bands of this many steps to find the centre line.
     static let endBand = 3
 
-    private var mask = [UInt8]()
     private var width = 0
     private var height = 0
     private var top = 0
     private var bottom = 0
-    private var steps = [Int]()
-    private var queue = [Int]()
+    // Raw buffers, not arrays: the per-pixel loops stay fast in Debug builds too.
+    private var capacity = 0
+    private var mask = UnsafeMutablePointer<UInt8>.allocate(capacity: 0)
+    private var steps = UnsafeMutablePointer<Int32>.allocate(capacity: 0)
+    private var queue = UnsafeMutablePointer<Int32>.allocate(capacity: 0)
     private(set) var isTraced = false
     /// End point in image pixels; NaN when nothing was traced.
     private(set) var endX = Float.nan
@@ -24,19 +26,39 @@ final class LinePath {
     /// Steps from start to end point along the line.
     private(set) var length = 0
 
+    deinit {
+        mask.deallocate()
+        steps.deallocate()
+        queue.deallocate()
+    }
+
     /// Mask pixels (non-zero = line), row by row.
     func set(_ mask: [UInt8], width: Int, height: Int, top: Int, bottom: Int) {
-        self.mask = mask
+        mask.withUnsafeBufferPointer { set($0, width: width, height: height, top: top, bottom: bottom) }
+    }
+
+    /// Same, from raw mask pixels; the pixels are copied.
+    func set(_ mask: UnsafeBufferPointer<UInt8>, width: Int, height: Int, top: Int, bottom: Int) {
+        let size = width * height
+        reserve(size)
+        if let source = mask.baseAddress { self.mask.update(from: source, count: Swift.min(size, mask.count)) }
+        if mask.count < size { (self.mask + mask.count).update(repeating: 0, count: size - mask.count) }
         self.width = width
         self.height = height
         self.top = Swift.max(0, top)
         self.bottom = Swift.min(height, bottom)
-        let size = width * height
-        if steps.count != size {
-            steps = [Int](repeating: 0, count: size)
-            queue = [Int](repeating: 0, count: size)
-        }
         clearResult()
+    }
+
+    private func reserve(_ size: Int) {
+        if size <= capacity { return }
+        mask.deallocate()
+        steps.deallocate()
+        queue.deallocate()
+        capacity = size
+        mask = .allocate(capacity: size)
+        steps = .allocate(capacity: size)
+        queue = .allocate(capacity: size)
     }
 
     /// Walks the line from the seed; false when the seed is not a line pixel.
@@ -44,49 +66,62 @@ final class LinePath {
     func trace(_ seedX: Int, _ seedY: Int, startX: Float? = nil, startY: Float? = nil) -> Bool {
         clearResult()
         if !isLinePixel(seedX, seedY) { return false }
-        for i in 0..<steps.count { steps[i] = -1 }
+        steps.update(repeating: -1, count: width * height)
         var head = 0
         var tail = 0
         let seed = seedY * width + seedX
         steps[seed] = 0
-        queue[tail] = seed
+        queue[tail] = Int32(seed)
         tail += 1
-        var far = 0
+        var far: Int32 = 0
         while head < tail {
-            let p = queue[head]
+            let p = Int(queue[head])
             head += 1
             let x = p % width
             let y = p / width
             let next = steps[p] + 1
-            for dy in -1...1 {
-                for dx in -1...1 {
-                    let nx = x + dx
-                    let ny = y + dy
-                    if (dx == 0 && dy == 0) || !isLinePixel(nx, ny) { continue }
-                    let n = ny * width + nx
-                    if steps[n] >= 0 { continue }
-                    steps[n] = next
-                    queue[tail] = n
-                    tail += 1
-                    if next > far { far = next }
+            // Neighbours in the same order as before: row above, own row, row below.
+            var ny = y - 1
+            while ny <= y + 1 {
+                var nx = x - 1
+                while nx <= x + 1 {
+                    if (nx != x || ny != y) && nx >= 0 && nx < width && ny >= top && ny < bottom {
+                        let n = ny * width + nx
+                        if mask[n] != 0 && steps[n] < 0 {
+                            steps[n] = next
+                            queue[tail] = Int32(n)
+                            tail += 1
+                            if next > far { far = next }
+                        }
+                    }
+                    nx += 1
                 }
+                ny += 1
             }
         }
         // Centre line: mean position of the pixels in each distance band.
-        let bins = far / LinePath.endBand + 1
+        let bins = Int(far) / LinePath.endBand + 1
         var sumX = [Double](repeating: 0, count: bins)
         var sumY = [Double](repeating: 0, count: bins)
         var count = [Int](repeating: 0, count: bins)
-        for i in 0..<tail {
-            let p = queue[i]
-            let b = steps[p] / LinePath.endBand
-            sumX[b] += Double(p % width)
-            sumY[b] += Double(p / width)
-            count[b] += 1
+        sumX.withUnsafeMutableBufferPointer { sx in
+            sumY.withUnsafeMutableBufferPointer { sy in
+                count.withUnsafeMutableBufferPointer { cn in
+                    var i = 0
+                    while i < tail {
+                        let p = Int(queue[i])
+                        let b = Int(steps[p]) / LinePath.endBand
+                        sx[b] += Double(p % width)
+                        sy[b] += Double(p / width)
+                        cn[b] += 1
+                        i += 1
+                    }
+                }
+            }
         }
         endX = Float(sumX[bins - 1] / Double(count[bins - 1]))
         endY = Float(sumY[bins - 1] / Double(count[bins - 1]))
-        length = far
+        length = Int(far)
         findCorner(startX: startX ?? Float(seedX), startY: startY ?? Float(seedY),
                    sumX: sumX, sumY: sumY, count: count)
         isTraced = true

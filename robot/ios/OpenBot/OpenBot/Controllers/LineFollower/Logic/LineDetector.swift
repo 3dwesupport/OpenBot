@@ -97,9 +97,16 @@ final class LineDetector {
         let total = width * height
         if total == 0 { return 0 }
         var lit = 0
-        for i in 0..<total where mask[i] != 0 { lit += 1 }
+        var i = 0
+        while i < total {
+            if mask[i] != 0 { lit += 1 }
+            i += 1
+        }
         return Double(lit) / Double(total)
     }
+
+    // Per-pixel loops below use while loops, raw pointers and no generic min/max:
+    // Debug builds (no Swift optimisation) run them many times faster that way.
 
     /// Finds line blobs per ROI, skipping small, wide or hollow ones.
     /// Blobs are 8-connected components of the ROI band, the equivalent of OpenCV's external
@@ -112,8 +119,12 @@ final class LineDetector {
             let bottom = min(height, roiBottom[roi])
             if bottom - top < 2 { continue }
             memset(visited + top * width, 0, (bottom - top) * width)
-            for y in top..<bottom {
-                for x in 0..<width {
+            var y = top
+            while y < bottom {
+                defer { y += 1 }
+                var x = -1
+                while x < width - 1 {
+                    x += 1
                     let i = y * width + x
                     if mask[i] == 0 || visited[i] != 0 { continue }
                     let blob = fill(x, y, top, bottom)
@@ -158,19 +169,26 @@ final class LineDetector {
             blob.count += 1
             blob.sumX += x
             blob.sumY += y - top
-            blob.minX = min(blob.minX, x)
-            blob.maxX = max(blob.maxX, x)
-            blob.minY = min(blob.minY, y)
-            blob.maxY = max(blob.maxY, y)
-            for ny in max(top, y - 1)...min(bottom - 1, y + 1) {
-                for nx in max(0, x - 1)...min(width - 1, x + 1) {
+            if x < blob.minX { blob.minX = x }
+            if x > blob.maxX { blob.maxX = x }
+            if y < blob.minY { blob.minY = y }
+            if y > blob.maxY { blob.maxY = y }
+            let yEnd = y + 1 < bottom - 1 ? y + 1 : bottom - 1
+            let xStart = x > 0 ? x - 1 : 0
+            let xEnd = x + 1 < width - 1 ? x + 1 : width - 1
+            var ny = y - 1 > top ? y - 1 : top
+            while ny <= yEnd {
+                var nx = xStart
+                while nx <= xEnd {
                     let n = ny * width + nx
                     if mask[n] != 0 && visited[n] == 0 {
                         visited[n] = 1
                         stack[size] = Int32(n)
                         size += 1
                     }
+                    nx += 1
                 }
+                ny += 1
             }
         }
         return blob
@@ -207,29 +225,32 @@ final class LineDetector {
         let rOffset = order == .bgra ? 2 : 0
         let bOffset = order == .bgra ? 0 : 2
         let w = width
-        for y in 0..<height {
+        var y = 0
+        while y < height {
             let src = pixels + y * bytesPerRow
             let dst = blurRows + y * w * 3
-            for x in 0..<w {
-                let x0 = reflect(x - 2, w) * 4
-                let x1 = reflect(x - 1, w) * 4
+            var x = 0
+            while x < w {
+                // Edge pixels mirror inside the row (OpenCV's default border).
+                let x0 = (x >= 2 ? x - 2 : 2 - x) * 4
+                let x1 = (x >= 1 ? x - 1 : 1 - x) * 4
                 let x2 = x * 4
-                let x3 = reflect(x + 1, w) * 4
-                let x4 = reflect(x + 2, w) * 4
+                let x3 = (x + 1 < w ? x + 1 : 2 * w - 3 - x) * 4
+                let x4 = (x + 2 < w ? x + 2 : 2 * w - 4 - x) * 4
                 let o = x * 3
-                dst[o] = hSum(src, rOffset, x0, x1, x2, x3, x4)
-                dst[o + 1] = hSum(src, 1, x0, x1, x2, x3, x4)
-                dst[o + 2] = hSum(src, bOffset, x0, x1, x2, x3, x4)
+                var c = rOffset
+                dst[o] = (UInt16(src[x0 + c]) &+ UInt16(src[x4 + c])) &* 16
+                    &+ (UInt16(src[x1 + c]) &+ UInt16(src[x3 + c])) &* 64 &+ UInt16(src[x2 + c]) &* 96
+                c = 1
+                dst[o + 1] = (UInt16(src[x0 + c]) &+ UInt16(src[x4 + c])) &* 16
+                    &+ (UInt16(src[x1 + c]) &+ UInt16(src[x3 + c])) &* 64 &+ UInt16(src[x2 + c]) &* 96
+                c = bOffset
+                dst[o + 2] = (UInt16(src[x0 + c]) &+ UInt16(src[x4 + c])) &* 16
+                    &+ (UInt16(src[x1 + c]) &+ UInt16(src[x3 + c])) &* 64 &+ UInt16(src[x2 + c]) &* 96
+                x += 1
             }
+            y += 1
         }
-    }
-
-    @inline(__always)
-    private func hSum(_ src: UnsafePointer<UInt8>, _ c: Int, _ x0: Int, _ x1: Int, _ x2: Int,
-                      _ x3: Int, _ x4: Int) -> UInt16 {
-        let edges = UInt16(src[x0 + c]) &+ UInt16(src[x4 + c])
-        let inner = UInt16(src[x1 + c]) &+ UInt16(src[x3 + c])
-        return edges &* 16 &+ inner &* 64 &+ UInt16(src[x2 + c]) &* 96
     }
 
     /// Vertical pass, then OpenCV-style RGB to HSV and inRange per row.
@@ -238,29 +259,37 @@ final class LineDetector {
         let rowSize = w * 3
         let sDiv = saturationDivisor
         let hDiv = hueDivisor
-        let shift = LineDetector.hsvShift
+        let hueOk = hueInRange
+        let satOk = saturationInRange
+        let valOk = valueInRange
+        let blurred = blurredRow
+        let shift = Int32(LineDetector.hsvShift)
         let round = Int32(1) << (shift - 1)
         let hueCount = Int32(LineDetector.hueCount)
-        for y in 0..<height {
+        var y = 0
+        while y < height {
             let r0 = blurRows + reflect(y - 2, height) * rowSize
             let r1 = blurRows + reflect(y - 1, height) * rowSize
             let r2 = blurRows + y * rowSize
             let r3 = blurRows + reflect(y + 1, height) * rowSize
             let r4 = blurRows + reflect(y + 2, height) * rowSize
-            for i in 0..<rowSize {
-                let edges = UInt32(r0[i]) &+ UInt32(r4[i])
-                let inner = UInt32(r1[i]) &+ UInt32(r3[i])
-                let sum = edges &* 16 &+ inner &* 64 &+ UInt32(r2[i]) &* 96
-                blurredRow[i] = UInt8(truncatingIfNeeded: (sum &+ 32768) >> 16)
+            var i = 0
+            while i < rowSize {
+                let sum = (UInt32(r0[i]) &+ UInt32(r4[i])) &* 16
+                    &+ (UInt32(r1[i]) &+ UInt32(r3[i])) &* 64 &+ UInt32(r2[i]) &* 96
+                blurred[i] = UInt8((sum &+ 32768) >> 16)
+                i += 1
             }
             let out = mask + y * w
-            for x in 0..<w {
-                let r = Int32(blurredRow[x * 3])
-                let g = Int32(blurredRow[x * 3 + 1])
-                let b = Int32(blurredRow[x * 3 + 2])
-                let v = max(r, max(g, b))
-                let diff = v - min(r, min(g, b))
-                let s = (diff * sDiv[Int(v)] + round) >> shift
+            var x = 0
+            while x < w {
+                let r = Int32(blurred[x * 3])
+                let g = Int32(blurred[x * 3 + 1])
+                let b = Int32(blurred[x * 3 + 2])
+                let v = r > g ? (r > b ? r : b) : (g > b ? g : b)
+                let low = r < g ? (r < b ? r : b) : (g < b ? g : b)
+                let diff = v - low
+                let s = (diff &* sDiv[Int(v)] &+ round) >> shift
                 var h: Int32
                 if v == r {
                     h = g - b
@@ -269,10 +298,12 @@ final class LineDetector {
                 } else {
                     h = r - g + 4 * diff
                 }
-                h = (h * hDiv[Int(diff)] + round) >> shift
+                h = (h &* hDiv[Int(diff)] &+ round) >> shift
                 if h < 0 { h += hueCount }
-                out[x] = hueInRange[Int(h)] & saturationInRange[Int(s)] & valueInRange[Int(v)]
+                out[x] = hueOk[Int(h)] & satOk[Int(s)] & valOk[Int(v)]
+                x += 1
             }
+            y += 1
         }
     }
 
@@ -280,20 +311,29 @@ final class LineDetector {
     private func morph(_ src: UnsafeMutablePointer<UInt8>, _ dst: UnsafeMutablePointer<UInt8>, erode: Bool) {
         let w = width
         memset(edgeRow, erode ? 255 : 0, w)
-        for y in 0..<height {
+        var y = 0
+        while y < height {
             let up = y > 0 ? UnsafePointer(src + (y - 1) * w) : UnsafePointer(edgeRow)
             let row = UnsafePointer(src + y * w)
             let down = y < height - 1 ? UnsafePointer(src + (y + 1) * w) : UnsafePointer(edgeRow)
             let out = dst + y * w
+            var x = 1
             if erode {
                 out[0] = row[0] & row[1] & up[0] & down[0]
-                for x in 1..<(w - 1) { out[x] = row[x] & row[x - 1] & row[x + 1] & up[x] & down[x] }
+                while x < w - 1 {
+                    out[x] = row[x] & row[x - 1] & row[x + 1] & up[x] & down[x]
+                    x += 1
+                }
                 out[w - 1] = row[w - 1] & row[w - 2] & up[w - 1] & down[w - 1]
             } else {
                 out[0] = row[0] | row[1] | up[0] | down[0]
-                for x in 1..<(w - 1) { out[x] = row[x] | row[x - 1] | row[x + 1] | up[x] | down[x] }
+                while x < w - 1 {
+                    out[x] = row[x] | row[x - 1] | row[x + 1] | up[x] | down[x]
+                    x += 1
+                }
                 out[w - 1] = row[w - 1] | row[w - 2] | up[w - 1] | down[w - 1]
             }
+            y += 1
         }
     }
 

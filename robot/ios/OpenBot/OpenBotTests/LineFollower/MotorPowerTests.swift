@@ -56,6 +56,48 @@ final class MotorPowerTests: XCTestCase {
         XCTAssertTrue(power(boosted.getLeft(), fast) >= MotorPower.minPower + 0.2 - 1e-6)
     }
 
+    func testForRobotPicksTheTtProfileOnlyForTtTypes() {
+        XCTAssertEqual(MotorPower.forRobot("RTR_TT"), MotorPower.tt)
+        XCTAssertEqual(MotorPower.forRobot("RTR_TT2"), MotorPower.tt)
+        XCTAssertEqual(MotorPower.forRobot("RTR_520"), MotorPower.defaultProfile)
+        XCTAssertEqual(MotorPower.forRobot(""), MotorPower.defaultProfile)
+        XCTAssertEqual(MotorPower.forRobot(nil), MotorPower.defaultProfile)
+    }
+
+    func testRobotTypeIsReadFromTheBoardReply() {
+        XCTAssertEqual(MotorPower.robotType(fromInfo: "fRTR_TT:0:1:0:0:0:0:0:0\n"), "RTR_TT")
+        XCTAssertEqual(MotorPower.robotType(fromInfo: "fDIY:1:1:0:0:0:0:0:0"), "DIY")
+        XCTAssertNil(MotorPower.robotType(fromInfo: ""))
+        XCTAssertNil(MotorPower.robotType(fromInfo: "v1023"))
+        XCTAssertNil(MotorPower.robotType(fromInfo: "f:1"))
+    }
+
+    func testTtProfileIsGentlerThanDefault() {
+        let tt = MotorPower.compensate(Control(left: 0.15, right: 0.15), multiplier: 192, boost: 0, spin: false, profile: MotorPower.tt)
+        let std = MotorPower.compensate(Control(left: 0.15, right: 0.15), multiplier: 192, boost: 0, spin: false)
+        XCTAssertTrue(tt.getLeft() < std.getLeft())
+        let ttSpin = MotorPower.compensate(Control(left: 0.3, right: -0.3), multiplier: 192, boost: 0, spin: true, profile: MotorPower.tt)
+        let stdSpin = MotorPower.compensate(Control(left: 0.3, right: -0.3), multiplier: 192, boost: 0, spin: true)
+        XCTAssertTrue(ttSpin.getLeft() < stdSpin.getLeft())
+    }
+
+    func testTtSpinRampStopsAtItsOwnLimit() {
+        XCTAssertEqual(MotorPower.spinRamp(10000, profile: MotorPower.tt), 0.4 - 0.3, accuracy: 1e-9)
+    }
+
+    func testLimitLeavesCommandsAloneWhenUnderTheCap() {
+        let c = MotorPower.limit(Control(left: 0.8, right: -0.4), multiplier: 192, profile: MotorPower.defaultProfile)
+        XCTAssertEqual(c.getLeft(), 0.8, accuracy: 1e-6)
+        XCTAssertEqual(c.getRight(), -0.4, accuracy: 1e-6)
+    }
+
+    func testLimitScalesBothWheelsTogetherKeepingTheirRatio() {
+        let half = MotorPower.Profile(minPower: 0.5, spinPower: 0.65, spinMaxPower: 0.85, maxPower: 0.5)
+        let c = MotorPower.limit(Control(left: 1, right: 0.5), multiplier: 255, profile: half)
+        XCTAssertEqual(c.getLeft(), 0.5, accuracy: 1e-6)
+        XCTAssertEqual(c.getRight(), 0.25, accuracy: 1e-6)
+    }
+
     func testSpinRampGrowsToFullPower() {
         XCTAssertEqual(MotorPower.spinRamp(0), 0, accuracy: 1e-9)
         XCTAssertEqual(MotorPower.spinRamp(500), MotorPower.spinRampPerS / 2, accuracy: 1e-9)

@@ -98,7 +98,8 @@ final class LineFramePipeline {
         let size = (width: vImagePixelCount(width), height: vImagePixelCount(height), rowBytes: width * 4)
         let status = scaled.withUnsafeMutableBytes { bytes -> vImage_Error in
             var to = vImage_Buffer(data: bytes.baseAddress, height: size.height, width: size.width, rowBytes: size.rowBytes)
-            return vImageScale_ARGB8888(&from, &to, nil, vImage_Flags(kvImageHighQualityResampling))
+            // Default resampling: the picture is shrunk about 3x and blurred anyway.
+            return vImageScale_ARGB8888(&from, &to, nil, vImage_Flags(kvImageNoFlags))
         }
         return status == kvImageNoError
     }
@@ -149,36 +150,60 @@ private final class PictureMotion {
     /// Returns NaN on the first picture or after a size change.
     func update(_ bgra: [UInt8], width: Int, height: Int) -> Double {
         let size = (width: width / PictureMotion.block, height: height / PictureMotion.block)
-        if current.count != size.width * size.height {
-            current = [UInt8](repeating: 0, count: size.width * size.height)
+        let count = size.width * size.height
+        if current.count != count {
+            current = [UInt8](repeating: 0, count: count)
             last = []
         }
-        shrink(bgra, width: width, size: size)
+        bgra.withUnsafeBufferPointer { pixels in
+            current.withUnsafeMutableBufferPointer { out in
+                PictureMotion.shrink(pixels.baseAddress!, width: width, blocksWide: size.width,
+                                     blocksHigh: size.height, into: out.baseAddress!)
+            }
+        }
         var motion = Double.nan
         if last.count == current.count {
             var sum = 0
-            for i in 0..<current.count { sum += abs(Int(current[i]) - Int(last[i])) }
-            motion = Double(sum) / Double(current.count)
+            current.withUnsafeBufferPointer { now in
+                last.withUnsafeBufferPointer { before in
+                    var i = 0
+                    while i < count {
+                        let d = Int(now[i]) - Int(before[i])
+                        sum += d < 0 ? -d : d
+                        i += 1
+                    }
+                }
+            }
+            motion = Double(sum) / Double(count)
         }
-        last = current
+        swap(&last, &current)
+        if current.count != count { current = [UInt8](repeating: 0, count: count) }
         return motion
     }
 
-    // Grey value of each block of pixels, averaged.
-    private func shrink(_ bgra: [UInt8], width: Int, size: (width: Int, height: Int)) {
-        let block = PictureMotion.block
-        for y in 0..<size.height {
-            for x in 0..<size.width {
+    // Grey value of each block of pixels, averaged. While loops on raw pointers stay fast in Debug builds.
+    private static func shrink(_ bgra: UnsafePointer<UInt8>, width: Int, blocksWide: Int, blocksHigh: Int,
+                               into out: UnsafeMutablePointer<UInt8>) {
+        var y = 0
+        while y < blocksHigh {
+            var x = 0
+            while x < blocksWide {
                 var sum = 0
-                for by in 0..<block {
+                var by = 0
+                while by < block {
                     var index = ((y * block + by) * width + x * block) * 4
-                    for _ in 0..<block {
+                    var bx = 0
+                    while bx < block {
                         sum += (29 * Int(bgra[index]) + 150 * Int(bgra[index + 1]) + 77 * Int(bgra[index + 2])) >> 8
                         index += 4
+                        bx += 1
                     }
+                    by += 1
                 }
-                current[y * size.width + x] = UInt8(sum / (block * block))
+                out[y * blocksWide + x] = UInt8(sum / (block * block))
+                x += 1
             }
+            y += 1
         }
     }
 }
