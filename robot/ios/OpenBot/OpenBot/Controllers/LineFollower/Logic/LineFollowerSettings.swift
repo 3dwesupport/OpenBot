@@ -83,11 +83,7 @@ final class LineFollowerSettings {
     /// Reads steering values; keeps defaults when the text is broken.
     func steeringFromCsv(_ csv: String?) {
         guard let csv = csv else { return }
-        var p = LineFollowerSettings.split(csv)
-        // Older saves also held PID mode and gains (fields 0, 4, 5, 6).
-        if p.count == 13 {
-            for i in [6, 5, 4, 0] { p.remove(at: i) }
-        }
+        let p = LineFollowerSettings.split(csv)
         if p.count != 9 { return }
         var v = [Double]()
         for field in p {

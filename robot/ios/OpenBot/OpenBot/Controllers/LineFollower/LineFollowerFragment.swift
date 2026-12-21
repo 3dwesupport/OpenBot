@@ -7,6 +7,8 @@ class LineFollowerFragment: CameraController {
     private static let uiUpdateIntervalMs: Int64 = 500
     private static let maskUpdateIntervalMs: Int64 = 200
     private static let watchdogInterval: TimeInterval = 0.1
+    // Stop is sent again on this many watchdog ticks (0.3 s).
+    private static let stopRepeatTicks = 3
     private static let lowFpsStopMs: Int64 = 1000
     // Calm speed on straights (about 60% motor power).
     private static let baseSpeed = 0.3
@@ -31,7 +33,8 @@ class LineFollowerFragment: CameraController {
     private let limiter = MotorCommandLimiter()
     private let stallBoost = StallBoost()
     private var lastCommand = LineFollowerController.stop
-    private var lastSent = (left: 0, right: 0)
+    // Watchdog ticks left that repeat the stop, in case a Bluetooth write was dropped.
+    private var stopRepeats = 0
     private var lowFpsSinceMs: Int64 = 0
     // Motor power limits of the connected robot type; default until the board answers.
     private var robotProfile = MotorPower.defaultProfile
@@ -74,9 +77,12 @@ class LineFollowerFragment: CameraController {
         startMotionUpdates()
         panel.setBluetoothConnected(isBluetoothConnected)
         watchdog?.invalidate()
-        watchdog = Timer.scheduledTimer(withTimeInterval: LineFollowerFragment.watchdogInterval, repeats: true) { [weak self] _ in
+        // Common mode: the safety checks keep running while the settings are scrolled.
+        let timer = Timer(timeInterval: LineFollowerFragment.watchdogInterval, repeats: true) { [weak self] _ in
             self?.checkWatchdog()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        watchdog = timer
     }
 
     // Safety: no motor command survives leaving the screen.
@@ -269,7 +275,12 @@ class LineFollowerFragment: CameraController {
         updateRobotProfile()
         driveLock.lock()
         let stopped = controller.check(nowMs: LineFollowerFragment.nowMs(), lastFrameMs: lastProcessedMs, connected: isBluetoothConnected)
-        if stopped { sendStop() }
+        if stopped {
+            sendStop()
+        } else if stopRepeats > 0 && !controller.state.isRunning {
+            stopRepeats -= 1
+            bluetooth.sendData(payload: "c0,0\n")
+        }
         driveLock.unlock()
         if stopped { updateStateUi() }
     }
@@ -299,17 +310,16 @@ class LineFollowerFragment: CameraController {
         stallBoost.reset()
         // Same path as drive commands; the robot only accepts write-without-response.
         bluetooth.sendData(payload: "c0,0\n")
-        lastSent = (0, 0)
+        stopRepeats = LineFollowerFragment.stopRepeatTicks
         lastCommand = LineFollowerController.stop
     }
 
     // Caller holds driveLock.
     private func sendMotor(_ control: Control) {
-        let control = MotorPower.limit(control, multiplier: Int(LineFollowerFragment.motorScale), profile: robotProfile)
         let left = Int((max(-1, min(1, control.getLeft())) * LineFollowerFragment.motorScale).rounded())
         let right = Int((max(-1, min(1, control.getRight())) * LineFollowerFragment.motorScale).rounded())
         bluetooth.sendData(payload: "c\(left),\(right)\n")
-        lastSent = (left, right)
+        stopRepeats = 0
     }
 
     // MARK: - Camera frames
@@ -339,6 +349,11 @@ class LineFollowerFragment: CameraController {
     }
 
     override func didSwitchCamera(to device: AVCaptureDevice) {
+        // Back to the small picture after a front camera that needed a larger one.
+        let preset = sessionPreset(for: device)
+        if captureSession.sessionPreset != preset && captureSession.canSetSessionPreset(preset) {
+            captureSession.sessionPreset = preset
+        }
         configureCaptureDevice(device)
     }
 
@@ -350,7 +365,8 @@ class LineFollowerFragment: CameraController {
         // Frames that arrive while one is processed are dropped.
         if !beginFrame() { return }
         let sensorMs = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds * 1000
-        let front = preferencesManager.getCameraSwitch() == "front"
+        // The camera in use, not the saved choice: without a front camera the back one is used.
+        let front = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device.position == .front
         processingQueue.async { [weak self] in
             self?.processFrame(pixelBuffer, sensorMs: sensorMs, front: front)
             self?.endFrame()
@@ -445,7 +461,7 @@ class LineFollowerFragment: CameraController {
     // MARK: - Screen updates
 
     private func publish(_ frame: LineFramePipeline.Frame, startMs: Int64, front: Bool) {
-        _ = timing.recordFrame(startMs: startMs, endMs: LineFollowerFragment.nowMs())
+        timing.recordFrame(startMs: startMs)
         let statusLine = infoText(frame: frame)
         DispatchQueue.main.async { [weak self] in
             guard let self = self, self.isViewLoaded else { return }

@@ -157,6 +157,7 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
         autoSwitch.setContentCompressionResistancePriority(.required, for: .horizontal)
         resetButton.setImage(UIImage(systemName: "arrow.counterclockwise"), for: .normal)
         resetButton.tintColor = .label
+        resetButton.accessibilityLabel = Strings.lineFollowerResetDefaults
         resetButton.addTarget(self, action: #selector(resetTapped), for: .touchUpInside)
         for (button, action) in [(bluetoothButton, #selector(bluetoothTapped)), (cameraButton, #selector(cameraTapped))] {
             button.imageView?.contentMode = .scaleAspectFit

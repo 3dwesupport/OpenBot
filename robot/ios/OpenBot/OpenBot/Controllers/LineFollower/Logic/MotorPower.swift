@@ -1,6 +1,6 @@
 import Foundation
 
-/// Per-robot motor power: lifts weak wheel commands and limits strong ones.
+/// Per-robot motor power: lifts weak wheel commands so the wheels still turn.
 enum MotorPower {
     /// Least motor power (share of full) that still turns the wheels.
     static let minPower = 0.5
@@ -18,12 +18,11 @@ enum MotorPower {
         let minPower: Double
         let spinPower: Double
         let spinMaxPower: Double
-        let maxPower: Double
     }
 
-    static let defaultProfile = Profile(minPower: minPower, spinPower: spinPower, spinMaxPower: spinMaxPower, maxPower: 1)
+    static let defaultProfile = Profile(minPower: minPower, spinPower: spinPower, spinMaxPower: spinMaxPower)
     /// TT motors are fast: lower floor and gentler spin.
-    static let tt = Profile(minPower: 0.2, spinPower: 0.3, spinMaxPower: 0.4, maxPower: 1)
+    static let tt = Profile(minPower: 0.2, spinPower: 0.3, spinMaxPower: 0.4)
 
     /// Profile for the robot type the board reports; unknown types use the default.
     static func forRobot(_ vehicleType: String?) -> Profile {
@@ -56,17 +55,6 @@ enum MotorPower {
         let floor = Swift.min(1, (p.minPower + boost) / share)
         return Control(left: Float(lift(Double(c.getLeft()), floor)),
                        right: Float(lift(Double(c.getRight()), floor)))
-    }
-
-    /// Scales both wheels down together if the faster one would pass the profile's max power.
-    static func limit(_ c: Control, multiplier: Int, profile p: Profile) -> Control {
-        let share = Double(multiplier) / 255.0
-        let peak = Double(Swift.max(abs(c.getLeft()), abs(c.getRight())))
-        if share <= 0 || peak == 0 { return c }
-        let allowed = p.maxPower / share
-        if peak <= allowed { return c }
-        let k = allowed / peak
-        return Control(left: Float(Double(c.getLeft()) * k), right: Float(Double(c.getRight()) * k))
     }
 
     // Maps deadzone..1 onto floor..1; smaller values stop the wheel.

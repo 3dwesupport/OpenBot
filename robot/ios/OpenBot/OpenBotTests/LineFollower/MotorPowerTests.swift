@@ -85,19 +85,6 @@ final class MotorPowerTests: XCTestCase {
         XCTAssertEqual(MotorPower.spinRamp(10000, profile: MotorPower.tt), 0.4 - 0.3, accuracy: 1e-9)
     }
 
-    func testLimitLeavesCommandsAloneWhenUnderTheCap() {
-        let c = MotorPower.limit(Control(left: 0.8, right: -0.4), multiplier: 192, profile: MotorPower.defaultProfile)
-        XCTAssertEqual(c.getLeft(), 0.8, accuracy: 1e-6)
-        XCTAssertEqual(c.getRight(), -0.4, accuracy: 1e-6)
-    }
-
-    func testLimitScalesBothWheelsTogetherKeepingTheirRatio() {
-        let half = MotorPower.Profile(minPower: 0.5, spinPower: 0.65, spinMaxPower: 0.85, maxPower: 0.5)
-        let c = MotorPower.limit(Control(left: 1, right: 0.5), multiplier: 255, profile: half)
-        XCTAssertEqual(c.getLeft(), 0.5, accuracy: 1e-6)
-        XCTAssertEqual(c.getRight(), 0.25, accuracy: 1e-6)
-    }
-
     func testSpinRampGrowsToFullPower() {
         XCTAssertEqual(MotorPower.spinRamp(0), 0, accuracy: 1e-9)
         XCTAssertEqual(MotorPower.spinRamp(500), MotorPower.spinRampPerS / 2, accuracy: 1e-9)

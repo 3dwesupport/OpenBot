@@ -42,11 +42,6 @@ final class ColorPickerView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// Height that goes with a width: a square of 0.55 of it plus the hue bar.
-    static func height(forWidth width: CGFloat) -> CGFloat {
-        width * 0.55 + barGap + barHeight
-    }
-
     /// Moves the pickers to this colour without calling the listener.
     func setColor(_ color: UIColor) {
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0

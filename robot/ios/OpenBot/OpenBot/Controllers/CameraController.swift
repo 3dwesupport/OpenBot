@@ -128,12 +128,6 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
         if shouldStartCamera() {
             videoOutput = AVCaptureVideoDataOutput()
             captureSession = AVCaptureSession()
-            let preset = preferredSessionPreset()
-            if captureSession.canSetSessionPreset(preset) {
-                captureSession.sessionPreset = preset
-            } else if captureSession.canSetSessionPreset(.hd1280x720) {
-                captureSession.sessionPreset = .hd1280x720
-            }
             
             guard var backCamera = AVCaptureDevice.default(for: AVMediaType.video)
             else{
@@ -151,6 +145,8 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
                 }
             }
 
+            // Picked for the camera in use: a front camera may not support the preferred size.
+            captureSession.sessionPreset = sessionPreset(for: backCamera)
             configureCaptureDevice(backCamera)
 
             do {
@@ -314,6 +310,13 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
         .hd1280x720
     }
 
+    /// The preferred picture size if this camera supports it, otherwise 1280x720.
+    func sessionPreset(for device: AVCaptureDevice) -> AVCaptureSession.Preset {
+        let preferred = preferredSessionPreset()
+        if device.supportsSessionPreset(preferred) { return preferred }
+        return device.supportsSessionPreset(.hd1280x720) ? .hd1280x720 : .high
+    }
+
     /// Focus and exposure of the camera when the screen opens: adjusted once, then kept.
     func configureCaptureDevice(_ device: AVCaptureDevice) {
         do {
@@ -356,7 +359,17 @@ class CameraController: UIViewController, AVCaptureVideoDataOutputSampleBufferDe
         captureSession.beginConfiguration()
         captureSession.removeInput(currentCameraInput)
         do {
-            try captureSession.addInput(AVCaptureDeviceInput(device: newCamera))
+            // Adding a camera that does not support the session's size would throw an exception.
+            if !newCamera.supportsSessionPreset(captureSession.sessionPreset) {
+                captureSession.sessionPreset = sessionPreset(for: newCamera)
+            }
+            let newInput = try AVCaptureDeviceInput(device: newCamera)
+            guard captureSession.canAddInput(newInput) else {
+                captureSession.addInput(currentCameraInput)
+                captureSession.commitConfiguration()
+                return
+            }
+            captureSession.addInput(newInput)
             didSwitchCamera(to: newCamera)
             // Re-apply orientation after camera switch as iOS resets it to default on new input
             if let connection = videoOutput.connection(with: .video),

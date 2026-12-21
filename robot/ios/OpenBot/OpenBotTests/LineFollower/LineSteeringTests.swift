@@ -220,12 +220,9 @@ final class LineSteeringTests: XCTestCase {
         XCTAssertEqual(back.kPos, 1.5, accuracy: 1e-9)
     }
 
-    func testSteeringCsvReadsOldSavesWithPidValues() {
+    func testSteeringCsvWrongFieldCountKeepsDefaults() {
         let back = LineFollowerSettings()
-        back.steeringFromCsv("PID,1.0,0.5,0.1,0.6,0.0,0.0,0.3,1.2,0.6,-0.2,1.0,20")
-        XCTAssertEqual(back.kPos, 0.5, accuracy: 1e-9)
-        XCTAssertEqual(back.kD, 0.1, accuracy: 1e-9)
-        XCTAssertEqual(back.steeringGain, 1.2, accuracy: 1e-9)
-        XCTAssertEqual(back.maxFps, 20)
+        back.steeringFromCsv("1.0,0.5,0.1")
+        XCTAssertEqual(back.steeringToCsv(), LineFollowerSettings().steeringToCsv())
     }
 }
