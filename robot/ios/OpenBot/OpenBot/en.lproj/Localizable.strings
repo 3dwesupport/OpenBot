@@ -227,9 +227,9 @@
 "lineFollowerSensitivity" = "Sensitivity";
 "lineFollowerSteering" = "Steering";
 "lineFollowerResetDefaults" = "Reset to defaults";
-"lineFollowerDamping" = "Damping (D)";
-"lineFollowerMaxCorrection" = "Max correction";
-"lineFollowerMinSpeed" = "Min wheel speed";
+"lineFollowerDamping" = "Stability";
+"lineFollowerMaxCorrection" = "Sharpness";
+"lineFollowerMinSpeed" = "Backspin";
 "lineFollowerConnectFirst" = "Connect the robot first (Bluetooth)";
 "lineFollowerCameraNotReady" = "Wait for the camera picture";
 "lineFollowerStateIdle" = "Waiting for camera";

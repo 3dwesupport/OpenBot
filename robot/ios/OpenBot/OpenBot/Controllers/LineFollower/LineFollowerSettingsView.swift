@@ -5,8 +5,6 @@ import UIKit
 final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
     private static let margin: CGFloat = 12
     private static let rowHeight: CGFloat = 42
-    // Two-line names get the same space above and below as one line in a normal row.
-    private static let tallRowHeight: CGFloat = 62
     private static let headerHeight: CGFloat = 48
 
     var onBluetooth: (() -> Void)?
@@ -117,6 +115,8 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
     private func layoutContent(bar: UIView, header: UIView) {
         let margin = LineFollowerSettingsView.margin
         stack.axis = .vertical
+        // Rows share the panel height equally, so no empty space is left at the bottom.
+        stack.distribution = .fillEqually
         stack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -137,7 +137,8 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
             stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: margin),
             stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -margin),
-            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -margin * 2)
+            stack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -margin * 2),
+            stack.heightAnchor.constraint(greaterThanOrEqualTo: scrollView.frameLayoutGuide.heightAnchor)
         ])
     }
 
@@ -205,15 +206,15 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
                                           LineFollowerSettingsView.makeName(Strings.lineFollowerResolution), resolutionValue]))
         stack.addArrangedSubview(makeRow([LineFollowerSettingsView.makeName(Strings.lineFollowerLatency), latencyValue,
                                           LineFollowerSettingsView.makeName(Strings.lineFollowerCoverage), coverageValue]))
-        stack.addArrangedSubview(makeRow([maxCorrection, sensitivity], height: LineFollowerSettingsView.tallRowHeight))
-        stack.addArrangedSubview(makeRow([damping, minSpeed], height: LineFollowerSettingsView.tallRowHeight))
+        stack.addArrangedSubview(makeRow([maxCorrection, sensitivity]))
+        stack.addArrangedSubview(makeRow([damping, minSpeed]))
     }
 
-    private func makeRow(_ views: [UIView], height: CGFloat = LineFollowerSettingsView.rowHeight) -> UIStackView {
+    private func makeRow(_ views: [UIView]) -> UIStackView {
         let row = UIStackView(arrangedSubviews: views)
         row.distribution = .fillEqually
         row.alignment = .fill
-        row.heightAnchor.constraint(equalToConstant: height).isActive = true
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: LineFollowerSettingsView.rowHeight).isActive = true
         return row
     }
 
@@ -265,7 +266,7 @@ final class LineFollowerSettingsView: UIView, UIGestureRecognizerDelegate {
         ])
         let row = UIStackView(arrangedSubviews: [title, colourButton, barSlot])
         row.alignment = .fill
-        row.heightAnchor.constraint(equalToConstant: LineFollowerSettingsView.rowHeight).isActive = true
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: LineFollowerSettingsView.rowHeight).isActive = true
         title.widthAnchor.constraint(equalTo: colourButton.widthAnchor).isActive = true
         barSlot.widthAnchor.constraint(equalTo: title.widthAnchor, multiplier: 2).isActive = true
         return row
@@ -422,7 +423,7 @@ private final class SettingStepper: UIView {
         let name = PaddedLabel()
         name.font = .systemFont(ofSize: 17)
         name.textColor = Colors.border
-        name.numberOfLines = 2
+        name.numberOfLines = 1
         name.text = title
 
         let minus = makeButton(Images.minus, #selector(minusTapped))
@@ -440,8 +441,8 @@ private final class SettingStepper: UIView {
         let slot = UIView()
         slot.addSubview(box)
         NSLayoutConstraint.activate([
-            box.topAnchor.constraint(equalTo: slot.topAnchor, constant: 4),
-            box.bottomAnchor.constraint(equalTo: slot.bottomAnchor, constant: -4),
+            box.centerYAnchor.constraint(equalTo: slot.centerYAnchor),
+            box.heightAnchor.constraint(equalToConstant: 34),
             box.leadingAnchor.constraint(equalTo: slot.leadingAnchor),
             box.trailingAnchor.constraint(equalTo: slot.trailingAnchor, constant: -8)
         ])

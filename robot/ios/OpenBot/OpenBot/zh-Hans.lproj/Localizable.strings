@@ -227,9 +227,9 @@
 "lineFollowerSensitivity" = "灵敏度";
 "lineFollowerSteering" = "转向";
 "lineFollowerResetDefaults" = "恢复默认值";
-"lineFollowerDamping" = "阻尼 (D)";
-"lineFollowerMaxCorrection" = "最大修正";
-"lineFollowerMinSpeed" = "最小轮速";
+"lineFollowerDamping" = "稳定性";
+"lineFollowerMaxCorrection" = "转弯";
+"lineFollowerMinSpeed" = "反转";
 "lineFollowerConnectFirst" = "请先连接机器人（蓝牙）";
 "lineFollowerCameraNotReady" = "请等待相机画面";
 "lineFollowerStateIdle" = "等待相机";

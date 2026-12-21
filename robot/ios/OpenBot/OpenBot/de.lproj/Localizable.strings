@@ -227,9 +227,9 @@
 "lineFollowerSensitivity" = "Empfindlichkeit";
 "lineFollowerSteering" = "Lenkung";
 "lineFollowerResetDefaults" = "Auf Standard zurücksetzen";
-"lineFollowerDamping" = "Dämpfung (D)";
-"lineFollowerMaxCorrection" = "Max. Korrektur";
-"lineFollowerMinSpeed" = "Min. Radtempo";
+"lineFollowerDamping" = "Stabilität";
+"lineFollowerMaxCorrection" = "Kurve";
+"lineFollowerMinSpeed" = "Rückdrehen";
 "lineFollowerConnectFirst" = "Verbinde zuerst den Roboter (Bluetooth)";
 "lineFollowerCameraNotReady" = "Warte auf das Kamerabild";
 "lineFollowerStateIdle" = "Warte auf Kamera";

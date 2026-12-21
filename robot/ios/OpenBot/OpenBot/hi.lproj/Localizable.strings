@@ -227,9 +227,9 @@
 "lineFollowerSensitivity" = "संवेदनशीलता";
 "lineFollowerSteering" = "स्टीयरिंग";
 "lineFollowerResetDefaults" = "डिफ़ॉल्ट पर लौटाएँ";
-"lineFollowerDamping" = "डैम्पिंग (D)";
-"lineFollowerMaxCorrection" = "अधिकतम सुधार";
-"lineFollowerMinSpeed" = "न्यूनतम पहिया गति";
+"lineFollowerDamping" = "स्थिरता";
+"lineFollowerMaxCorrection" = "मोड़";
+"lineFollowerMinSpeed" = "बैकस्पिन";
 "lineFollowerConnectFirst" = "पहले रोबोट कनेक्ट करें (Bluetooth)";
 "lineFollowerCameraNotReady" = "कैमरा चित्र का इंतज़ार करें";
 "lineFollowerStateIdle" = "कैमरे का इंतज़ार";
