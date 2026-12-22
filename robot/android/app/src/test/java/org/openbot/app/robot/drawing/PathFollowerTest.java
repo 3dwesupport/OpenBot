@@ -125,6 +125,20 @@ public class PathFollowerTest {
     assertDrawn(stroke(500, 900, 500, 600, 800, 600));
   }
 
+  /** Both ends of the speed slider. */
+  @Test
+  public void driveAnL_slowAndFast() {
+    assertDrawn(stroke(500, 900, 500, 600, 800, 600), 0.4f);
+    assertDrawn(stroke(500, 900, 500, 600, 800, 600), 0.75f);
+  }
+
+  @Test
+  public void maxSpeed_isUsedOnStraightLines() {
+    PathFollower follower = new PathFollower(Arrays.asList(new PathPoint(0f, 1f)), 0.75f);
+
+    assertEquals(0.75f, follower.update(0f, 0f, 0f).getLeft(), 1e-4f);
+  }
+
   @Test
   public void driveASquare_backToTheStart() {
     assertDrawn(stroke(500, 900, 500, 600, 800, 600, 800, 900, 500, 900));
@@ -171,9 +185,13 @@ public class PathFollowerTest {
 
   /** Plans the stroke, drives it with a robot whose motors need a push, and checks the result. */
   private static void assertDrawn(List<PathPoint> stroke) {
+    assertDrawn(stroke, PathFollower.DEFAULT_MAX_SPEED);
+  }
+
+  private static void assertDrawn(List<PathPoint> stroke, float maxSpeed) {
     List<PathPoint> waypoints = PathPlanner.plan(stroke, METERS_PER_PIXEL);
     SimulatedRobot robot = new SimulatedRobot();
-    PathFollower follower = new PathFollower(waypoints);
+    PathFollower follower = new PathFollower(waypoints, maxSpeed);
 
     float worstDeviation = 0f;
     int updates = 0;

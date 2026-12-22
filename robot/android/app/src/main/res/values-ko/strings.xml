@@ -90,14 +90,23 @@
     <string name="point_goal_watchdog">앱이 응답하지 않아 로봇을 정지했습니다.</string>
     <string name="point_goal_arcore_failure">ARCore 오류입니다. 기기가 호환되고 ARCore가 설치되어 있는지 확인하세요.</string>
     <string name="point_goal_model_failure">내비게이션 정책을 초기화할 수 없습니다.</string>
-    <string name="drawing_hint">격자 안에 선을 하나 그리세요. 로봇은 첫 번째 지점에서 위쪽을 향해 출발합니다.</string>
+    <string name="drawing_title">그리고 주행하기</string>
+    <string name="drawing_start">로봇 시작</string>
+    <string name="drawing_speed">로봇 속도</string>
+    <string name="drawing_path_size">크기</string>
+    <string name="drawing_back">뒤로</string>
+    <string name="drawing_undo">실행 취소</string>
+    <string name="drawing_redo">다시 실행</string>
+    <string name="drawing_size">%1$d × %1$d m</string>
+    <string name="drawing_hint">로봇이 갈 경로를 그리세요</string>
     <string name="drawing_ready">로봇을 선의 시작점에 위쪽을 향하게 놓고 시작을 누르세요.</string>
     <string name="drawing_too_short">선이 너무 짧습니다. 더 긴 선을 그리세요.</string>
+    <string name="drawing_not_connected">먼저 로봇을 연결하세요.</string>
     <string name="drawing_not_tracking">아직 추적 중이 아닙니다. 휴대폰을 천천히 움직인 후 다시 시도하세요.</string>
     <string name="drawing_driving">선을 그리는 중입니다. 취소하려면 정지를 누르세요.</string>
     <string name="drawing_finished">완료되었습니다. 다시 그리려면 시작을 누르거나 새 선을 그리세요.</string>
     <string name="drawing_off_course">로봇이 경로를 벗어나 정지했습니다.</string>
-    <string name="drawing_clear">그림 지우기</string>
+    <string name="drawing_clear">지우기</string>
     <string name="no_initial_ar_core_pose">초기 AR Core 포즈가 없습니다.</string>
     <string name="ar_core_session_paused">AR Core 세션이 일시 중지되었습니다.</string>
     <string name="tips_connect_timeout">연결 시간 초과</string>
@@ -167,7 +176,7 @@
     <string name="tile_autopilot">자율주행</string>
     <string name="tile_object_nav">객체 추적</string>
     <string name="tile_point_goal_navigation">목표 내비게이션</string>
-    <string name="tile_drawing">그리기</string>
+    <string name="tile_drawing">그리고 주행하기</string>
     <string name="tile_model_management">모델 관리</string>
     <string name="tile_default_mode">기본값</string>
 

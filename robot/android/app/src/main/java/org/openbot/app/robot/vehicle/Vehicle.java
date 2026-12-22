@@ -453,7 +453,9 @@ public class Vehicle {
     }
   }
 
+  /** While it runs, the robot stops by itself when the connection is lost. */
   public void startHeartbeat() {
+    if (heartbeatTimer != null) return;
     heartbeatTimer = new Timer();
     HeartBeatTask heartBeatTask = new HeartBeatTask();
     heartbeatTimer.schedule(heartBeatTask, 250, 250); // 250ms delay and 250ms intervals

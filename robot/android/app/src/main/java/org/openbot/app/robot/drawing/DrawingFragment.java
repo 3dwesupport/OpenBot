@@ -10,15 +10,19 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.SeekBar;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.navigation.Navigation;
 import com.google.ar.core.Pose;
 import com.google.ar.core.TrackingFailureReason;
 import com.google.ar.core.exceptions.CameraNotAvailableException;
 import com.google.ar.core.exceptions.UnavailableException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.openbot.app.robot.R;
@@ -42,9 +46,14 @@ import timber.log.Timber;
  */
 public class DrawingFragment extends ControlsFragment implements ArCoreListener {
 
-  // The grid is a 1 m x 1 m patch of floor.
-  private static final int GRID_CELLS = 5;
-  private static final float CELL_SIZE_M = 0.2f;
+  private static final String STATE_STROKE = "stroke";
+  private static final String STATE_SIZE = "size";
+  private static final String STATE_SPEED = "speed";
+
+  // The slider goes from 40 to 75 % in steps of 5. Less doesn't move the robot, and more isn't
+  // possible in the normal speed mode.
+  private static final int MIN_SPEED_PERCENT = 40;
+  private static final int SPEED_STEP_PERCENT = 5;
 
   private static final float FULL_MOTOR_COMMAND = 255f;
 
@@ -62,6 +71,9 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   private HandlerThread watchdogThread;
   private Handler watchdogHandler;
   private boolean isPermissionRequested = false;
+
+  /** Keeps the drawing while another screen, such as the Bluetooth one, is open. */
+  @Nullable private Bundle savedDrawing;
 
   private List<PathPoint> plannedPath = Collections.emptyList();
   private PathFollower pathFollower;
@@ -95,12 +107,24 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     handlerMain = new Handler(Looper.getMainLooper());
     arCore = new ArCore(requireContext(), binding.surfaceView, handlerMain);
 
-    binding.drawingView.setGrid(GRID_CELLS, CELL_SIZE_M);
-    binding.drawingView.setOnStrokeFinishedListener(this::onStrokeFinished);
-    binding.clear.setOnClickListener(v -> clearDrawing());
+    binding.undo.setOnClickListener(v -> binding.drawingView.undo());
+    binding.redo.setOnClickListener(v -> binding.drawingView.redo());
+    binding.clear.setOnClickListener(v -> binding.drawingView.clear());
     binding.start.setOnClickListener(v -> startDriving());
+    binding.back.setOnClickListener(v -> requireActivity().onBackPressed());
     setupStopButton();
-    showStatus(R.string.drawing_hint);
+    setupConnectionIcons();
+    setupSpeedSlider();
+    binding.size1.setText(getString(R.string.drawing_size, 1));
+    binding.size2.setText(getString(R.string.drawing_size, 2));
+    binding.size3.setText(getString(R.string.drawing_size, 3));
+
+    Bundle saved = savedInstanceState != null ? savedInstanceState : savedDrawing;
+    binding.sizes.check(saved == null ? R.id.size1 : saved.getInt(STATE_SIZE, R.id.size1));
+    if (saved != null) restoreDrawing(saved);
+    binding.sizes.setOnCheckedChangeListener((group, checkedId) -> planPath());
+    binding.drawingView.setOnDrawingChangedListener(this::planPath);
+    planPath();
   }
 
   // Stop on finger down, and consume the whole touch so it can't reach the drawing underneath.
@@ -119,40 +143,140 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     binding.stop.setOnClickListener(v -> stopByUser());
   }
 
-  private void onStrokeFinished() {
-    plannedPath =
-        PathPlanner.plan(binding.drawingView.getStroke(), binding.drawingView.getMetersPerPixel());
-    if (plannedPath.isEmpty()) {
-      showStatus(R.string.drawing_too_short);
-    } else {
-      showStatus(R.string.drawing_ready);
-    }
-    showIdleButtons();
+  private void setupSpeedSlider() {
+    binding.speed.setOnSeekBarChangeListener(
+        new SeekBar.OnSeekBarChangeListener() {
+          @Override
+          public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+            showSpeed();
+          }
+
+          @Override
+          public void onStartTrackingTouch(SeekBar seekBar) {}
+
+          @Override
+          public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+    showSpeed();
   }
 
-  private void clearDrawing() {
-    binding.drawingView.clear();
-    plannedPath = Collections.emptyList();
-    showStatus(R.string.drawing_hint);
-    showIdleButtons();
+  private int getSpeedPercent() {
+    return MIN_SPEED_PERCENT + SPEED_STEP_PERCENT * binding.speed.getProgress();
+  }
+
+  private void showSpeed() {
+    binding.speedLabel.setText(getString(R.string.drawing_speed_percent, getSpeedPercent()));
+  }
+
+  /** The same icons as on the other driving screens. */
+  private void setupConnectionIcons() {
+    mViewModel.getUsbStatus().observe(getViewLifecycleOwner(), status -> showConnection());
+    binding.usbToggle.setOnClickListener(v -> openConnectionScreen(R.id.open_usb_fragment));
+    binding.bleToggle.setOnClickListener(v -> openConnectionScreen(R.id.open_bluetooth_fragment));
+  }
+
+  private void openConnectionScreen(@IdRes int destination) {
+    // The tap toggled the icon, but the connection hasn't changed.
+    showConnection();
+    Navigation.findNavController(requireView()).navigate(destination);
+  }
+
+  private void showConnection() {
+    if (vehicle == null || binding == null) return;
+    boolean isUsb = isUsbSelected();
+    show(binding.usbToggle, isUsb);
+    show(binding.bleToggle, !isUsb);
+    binding.usbToggle.setChecked(isUsb && isConnected());
+    binding.bleToggle.setChecked(!isUsb && isConnected());
+  }
+
+  private boolean isUsbSelected() {
+    return "USB".equals(vehicle.getConnectionType());
+  }
+
+  private boolean isConnected() {
+    if (vehicle == null) return false;
+    return isUsbSelected() ? vehicle.isUsbConnected() : vehicle.bleConnected();
+  }
+
+  private int getAreaSizeM() {
+    int checkedId = binding.sizes.getCheckedRadioButtonId();
+    if (checkedId == R.id.size3) return 3;
+    return checkedId == R.id.size2 ? 2 : 1;
+  }
+
+  private void planPath() {
+    int areaSize = getAreaSizeM();
+    binding.drawingView.setAreaSize(areaSize);
+    binding.sizeLabel.setText(getString(R.string.drawing_size, areaSize));
+    // The line is in fractions of the grid, so one unit is the whole area.
+    plannedPath = PathPlanner.plan(binding.drawingView.getStroke(), areaSize);
+    if (!binding.drawingView.hasStroke()) {
+      showStatus(R.string.drawing_hint);
+    } else {
+      showStatus(plannedPath.isEmpty() ? R.string.drawing_too_short : R.string.drawing_ready);
+    }
+    showButtons();
+  }
+
+  // Rotating the phone, for example to mount it on the robot, recreates this screen.
+  @Override
+  public void onSaveInstanceState(@NonNull Bundle outState) {
+    super.onSaveInstanceState(outState);
+    if (binding != null) {
+      saveDrawing(outState);
+    } else if (savedDrawing != null) {
+      outState.putAll(savedDrawing);
+    }
+  }
+
+  private void saveDrawing(Bundle outState) {
+    List<PathPoint> stroke = binding.drawingView.getStroke();
+    float[] coordinates = new float[2 * stroke.size()];
+    for (int i = 0; i < stroke.size(); i++) {
+      coordinates[2 * i] = stroke.get(i).x;
+      coordinates[2 * i + 1] = stroke.get(i).y;
+    }
+    outState.putFloatArray(STATE_STROKE, coordinates);
+    outState.putInt(STATE_SIZE, binding.sizes.getCheckedRadioButtonId());
+    outState.putInt(STATE_SPEED, binding.speed.getProgress());
+  }
+
+  private void restoreDrawing(Bundle saved) {
+    float[] coordinates = saved.getFloatArray(STATE_STROKE);
+    if (coordinates == null) return;
+    List<PathPoint> stroke = new ArrayList<>();
+    for (int i = 0; i + 1 < coordinates.length; i += 2) {
+      stroke.add(new PathPoint(coordinates[i], coordinates[i + 1]));
+    }
+    binding.speed.setProgress(saved.getInt(STATE_SPEED, binding.speed.getProgress()));
+    binding.drawingView.setStroke(stroke);
   }
 
   private void startDriving() {
-    if (isRunning || plannedPath.isEmpty() || vehicle == null) return;
+    if (isRunning || plannedPath.isEmpty()) return;
+    showConnection();
+    if (!isConnected()) {
+      showStatus(R.string.drawing_not_connected);
+      return;
+    }
     if (!isTracking) {
       showStatus(R.string.drawing_not_tracking);
       return;
     }
 
-    pathFollower = new PathFollower(plannedPath);
+    pathFollower = new PathFollower(plannedPath, getSpeedPercent() / 100f);
     arCore.setStartAnchorAtCurrentPose();
     runStartedNs = SystemClock.elapsedRealtimeNanos();
     binding.drawingView.clearTrail();
     binding.drawingView.setDrawingEnabled(false);
+    // Only USB starts it by itself. It has to stay on afterwards, because the robot keeps expecting
+    // it.
+    vehicle.startHeartbeat();
     lastUpdateMs = SystemClock.elapsedRealtime();
     isRunning = true;
     showStatus(R.string.drawing_driving);
-    showRunningButtons();
+    showButtons();
     watchdogHandler.postDelayed(watchdog, WATCHDOG_CHECK_MS);
   }
 
@@ -184,7 +308,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     arCore.detachAnchors();
     if (binding != null) {
       binding.drawingView.setDrawingEnabled(true);
-      showIdleButtons();
+      showButtons();
     }
   }
 
@@ -218,7 +342,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     float heading = (float) Math.atan2(forward[0], -forward[2]);
 
     Control control = pathFollower.update(x, y, heading);
-    binding.drawingView.setRobotPosition(x, y);
+    binding.drawingView.setRobot(x, y, heading);
     switch (pathFollower.getStatus()) {
       case FOLLOWING:
         vehicle.setControl(scaleToSpeedMode(control));
@@ -281,17 +405,21 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     binding.status.setText(message);
   }
 
-  private void showIdleButtons() {
-    binding.stop.setVisibility(View.GONE);
-    binding.clear.setVisibility(
-        binding.drawingView.getStroke().isEmpty() ? View.GONE : View.VISIBLE);
-    binding.start.setVisibility(plannedPath.isEmpty() ? View.GONE : View.VISIBLE);
+  private void showButtons() {
+    binding.undo.setEnabled(!isRunning && binding.drawingView.canUndo());
+    binding.redo.setEnabled(!isRunning && binding.drawingView.canRedo());
+    binding.clear.setEnabled(!isRunning && binding.drawingView.hasStroke());
+    for (int i = 0; i < binding.sizes.getChildCount(); i++) {
+      binding.sizes.getChildAt(i).setEnabled(!isRunning);
+    }
+    binding.speed.setEnabled(!isRunning);
+    binding.start.setEnabled(!plannedPath.isEmpty());
+    show(binding.start, !isRunning);
+    show(binding.stop, isRunning);
   }
 
-  private void showRunningButtons() {
-    binding.clear.setVisibility(View.GONE);
-    binding.start.setVisibility(View.GONE);
-    binding.stop.setVisibility(View.VISIBLE);
+  private static void show(View view, boolean isVisible) {
+    view.setVisibility(isVisible ? View.VISIBLE : View.GONE);
   }
 
   @Override
@@ -309,6 +437,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   @Override
   public void onResume() {
     super.onResume();
+    showConnection();
     resume();
   }
 
@@ -325,7 +454,11 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   @Override
   public void onDestroyView() {
     super.onDestroyView();
+    savedDrawing = new Bundle();
+    saveDrawing(savedDrawing);
     binding = null;
+    // Coming back creates a new one, and only one can use the camera.
+    arCore.closeSession();
   }
 
   @Override
@@ -335,7 +468,6 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     if (vehicle != null && isRunning) vehicle.stopBot();
     isRunning = false;
     watchdogThread.quitSafely();
-    arCore.closeSession();
   }
 
   private void resume() {

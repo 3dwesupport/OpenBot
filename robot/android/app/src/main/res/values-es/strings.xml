@@ -90,14 +90,23 @@
     <string name="point_goal_watchdog">El robot se detuvo porque la aplicación dejó de responder.</string>
     <string name="point_goal_arcore_failure">Error de ARCore. Asegúrate de que tu dispositivo sea compatible y de que ARCore esté instalado.</string>
     <string name="point_goal_model_failure">No se pudo inicializar la política de navegación.</string>
-    <string name="drawing_hint">Dibuja una línea dentro de la cuadrícula. El robot empieza en el primer punto, mirando hacia arriba.</string>
+    <string name="drawing_title">Dibujar y conducir</string>
+    <string name="drawing_start">Iniciar robot</string>
+    <string name="drawing_speed">Velocidad</string>
+    <string name="drawing_path_size">Tamaño</string>
+    <string name="drawing_back">Atrás</string>
+    <string name="drawing_undo">Deshacer</string>
+    <string name="drawing_redo">Rehacer</string>
+    <string name="drawing_size">%1$d × %1$d m</string>
+    <string name="drawing_hint">Dibuja un recorrido para tu robot</string>
     <string name="drawing_ready">Coloca el robot al inicio de la línea, mirando hacia arriba, y pulsa Iniciar.</string>
     <string name="drawing_too_short">La línea es demasiado corta. Dibuja una línea más larga.</string>
+    <string name="drawing_not_connected">Conecta primero el robot.</string>
     <string name="drawing_not_tracking">Aún no hay seguimiento. Mueve el teléfono despacio e inténtalo de nuevo.</string>
     <string name="drawing_driving">Dibujando la línea. Pulsa Detener para cancelar.</string>
     <string name="drawing_finished">Listo. Pulsa Iniciar para dibujarla de nuevo o dibuja una línea nueva.</string>
     <string name="drawing_off_course">El robot se salió del camino y fue detenido.</string>
-    <string name="drawing_clear">Borrar dibujo</string>
+    <string name="drawing_clear">Borrar</string>
     <string name="no_initial_ar_core_pose">No hay pose inicial de AR Core.</string>
     <string name="ar_core_session_paused">Sesión de AR Core en pausa.</string>
     <string name="tips_connect_timeout">tiempo de conexión agotado</string>
@@ -167,7 +176,7 @@
     <string name="tile_autopilot">Autopiloto</string>
     <string name="tile_object_nav">Seguimiento de objetos</string>
     <string name="tile_point_goal_navigation">Navegación al objetivo</string>
-    <string name="tile_drawing">Dibujo</string>
+    <string name="tile_drawing">Dibujar y conducir</string>
     <string name="tile_model_management">Gestión de modelos</string>
     <string name="tile_default_mode">Predeterminado</string>
 

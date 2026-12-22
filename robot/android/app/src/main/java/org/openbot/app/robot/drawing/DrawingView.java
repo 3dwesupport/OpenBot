@@ -10,163 +10,245 @@ import android.view.MotionEvent;
 import android.view.View;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
 import org.openbot.app.robot.R;
 
 /**
- * A square grid the user draws a single line on. The grid stands for a real floor area, so a pixel
- * on screen maps to a fixed distance for the robot.
+ * A square grid the user draws a single line on. It stands for a real floor area. The view covers
+ * the camera image, which has to keep running to track the robot.
+ *
+ * <p>The line is kept as fractions of the grid, so it survives a change of the view's size.
  */
 public class DrawingView extends View {
 
-  public interface OnStrokeFinishedListener {
-    void onStrokeFinished();
+  public interface OnDrawingChangedListener {
+    void onDrawingChanged();
   }
 
-  private static final float GRID_MARGIN_DP = 16f;
+  private static final int GRID_CELLS = 8;
+  private static final float CORNER_RADIUS_DP = 12f;
   private static final float LINE_WIDTH_DP = 4f;
   private static final float GRID_LINE_WIDTH_DP = 1f;
-  private static final float ROBOT_DOT_RADIUS_DP = 6f;
+  private static final float START_RADIUS_DP = 7f;
+  private static final float ROBOT_SIZE_DP = 12f;
+  // Shorter strokes, as fractions of the grid, are accidental touches.
+  private static final float MIN_STROKE_LENGTH = 0.03f;
 
   private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Paint backgroundPaint = new Paint();
-  private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint cornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint startPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint endPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint robotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Path corners = new Path();
+  private final float density;
 
   private final RectF gridBounds = new RectF();
-  private final List<PathPoint> stroke = new ArrayList<>();
-  private final Path strokePath = new Path();
-  private final Path trailPath = new Path();
+  // Never changed, only replaced, so the history can share it. Empty until the user has drawn.
+  private List<PathPoint> stroke = Collections.emptyList();
+  private final Deque<List<PathPoint>> undoStates = new ArrayDeque<>();
+  private final Deque<List<PathPoint>> redoStates = new ArrayDeque<>();
+  @Nullable private List<PathPoint> currentStroke;
 
-  private int gridCells = 5;
-  private float cellSizeMeters = 0.2f;
+  private float areaSizeM = 1f;
+  /** Where the robot has been, as fractions of the grid. */
+  private final List<PathPoint> trail = new ArrayList<>();
+
+  private float robotHeading;
+
   private boolean drawingEnabled = true;
-  private boolean hasRobotPosition = false;
-  private float robotX;
-  private float robotY;
-  @Nullable private OnStrokeFinishedListener onStrokeFinishedListener;
+  @Nullable private OnDrawingChangedListener listener;
 
   public DrawingView(Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
 
-    float density = getResources().getDisplayMetrics().density;
-    backgroundPaint.setColor(ContextCompat.getColor(context, R.color.semi_transparent));
+    density = getResources().getDisplayMetrics().density;
+    // Cuts off the grid lines outside of the round corners.
+    cornerPaint.setColor(ContextCompat.getColor(context, android.R.color.white));
 
     gridPaint.setStyle(Paint.Style.STROKE);
     gridPaint.setStrokeWidth(GRID_LINE_WIDTH_DP * density);
-    gridPaint.setColor(ContextCompat.getColor(context, R.color.lightGray));
+    gridPaint.setColor(ContextCompat.getColor(context, R.color.drawing_grid));
+    borderPaint.set(gridPaint);
+    borderPaint.setStrokeWidth(2 * GRID_LINE_WIDTH_DP * density);
 
-    strokePaint.setStyle(Paint.Style.STROKE);
-    strokePaint.setStrokeWidth(LINE_WIDTH_DP * density);
-    strokePaint.setStrokeCap(Paint.Cap.ROUND);
-    strokePaint.setStrokeJoin(Paint.Join.ROUND);
-    strokePaint.setColor(ContextCompat.getColor(context, R.color.openBotBlue));
+    linePaint.setStyle(Paint.Style.STROKE);
+    linePaint.setStrokeWidth(LINE_WIDTH_DP * density);
+    linePaint.setStrokeCap(Paint.Cap.ROUND);
+    linePaint.setStrokeJoin(Paint.Join.ROUND);
+    linePaint.setColor(ContextCompat.getColor(context, R.color.drawing_blue));
 
-    trailPaint.set(strokePaint);
+    trailPaint.set(linePaint);
+    trailPaint.setStrokeWidth(LINE_WIDTH_DP * density / 2);
     trailPaint.setColor(ContextCompat.getColor(context, R.color.green));
 
-    robotPaint.setColor(ContextCompat.getColor(context, R.color.yellow));
+    endPaint.setColor(ContextCompat.getColor(context, R.color.drawing_end));
+    startPaint.setColor(ContextCompat.getColor(context, R.color.drawing_start));
+    robotPaint.setColor(ContextCompat.getColor(context, R.color.indicator));
   }
 
-  /** The drawing area covers {@code cells} x {@code cells} squares of {@code cellSizeMeters}. */
-  public void setGrid(int cells, float cellSizeMeters) {
-    this.gridCells = cells;
-    this.cellSizeMeters = cellSizeMeters;
-    clear();
-  }
-
-  public void setOnStrokeFinishedListener(@Nullable OnStrokeFinishedListener listener) {
-    onStrokeFinishedListener = listener;
+  public void setOnDrawingChangedListener(@Nullable OnDrawingChangedListener listener) {
+    this.listener = listener;
   }
 
   public void setDrawingEnabled(boolean enabled) {
     drawingEnabled = enabled;
+    currentStroke = null;
+    invalidate();
   }
 
-  /** The stroke in view pixels, in drawing order. Empty until the user has drawn. */
+  /** The line in drawing order, as fractions of the grid with y pointing down. */
   public List<PathPoint> getStroke() {
     return new ArrayList<>(stroke);
   }
 
-  public float getMetersPerPixel() {
-    return gridCells * cellSizeMeters / gridBounds.width();
+  public void setStroke(List<PathPoint> newStroke) {
+    stroke = new ArrayList<>(newStroke);
+    undoStates.clear();
+    redoStates.clear();
+    onChanged();
   }
 
-  /** Forgets the stroke and the robot's trail. */
+  public boolean hasStroke() {
+    return !stroke.isEmpty();
+  }
+
+  public boolean canUndo() {
+    return !undoStates.isEmpty();
+  }
+
+  public boolean canRedo() {
+    return !redoStates.isEmpty();
+  }
+
+  public void undo() {
+    if (!canUndo()) return;
+    redoStates.push(stroke);
+    stroke = undoStates.pop();
+    onChanged();
+  }
+
+  public void redo() {
+    if (!canRedo()) return;
+    undoStates.push(stroke);
+    stroke = redoStates.pop();
+    onChanged();
+  }
+
   public void clear() {
-    stroke.clear();
-    strokePath.reset();
+    if (hasStroke()) replaceStroke(Collections.emptyList());
+  }
+
+  private void replaceStroke(List<PathPoint> newStroke) {
+    undoStates.push(stroke);
+    redoStates.clear();
+    stroke = newStroke;
+    onChanged();
+  }
+
+  private void onChanged() {
+    clearTrail();
+    if (listener != null) listener.onDrawingChanged();
+  }
+
+  /** The grid stands for a floor area of this size. */
+  public void setAreaSize(float areaSizeM) {
+    this.areaSizeM = areaSizeM;
     clearTrail();
   }
 
   public void clearTrail() {
-    trailPath.reset();
-    hasRobotPosition = false;
+    trail.clear();
     invalidate();
   }
 
   /**
    * Shows where the robot is, and leaves a trail behind it.
    *
-   * @param x meters to the right of the stroke's start
-   * @param y meters forward of the stroke's start
+   * @param x meters to the right of the line's start
+   * @param y meters forward of the line's start
+   * @param heading radians to the right of forward
    */
-  public void setRobotPosition(float x, float y) {
+  public void setRobot(float x, float y, float heading) {
     if (stroke.isEmpty()) return;
-
-    PathPoint start = stroke.get(0);
-    float metersPerPixel = getMetersPerPixel();
-    robotX = start.x + x / metersPerPixel;
-    robotY = start.y - y / metersPerPixel;
-    if (hasRobotPosition) {
-      trailPath.lineTo(robotX, robotY);
-    } else {
-      trailPath.moveTo(robotX, robotY);
-      hasRobotPosition = true;
-    }
+    trail.add(toFraction(x, y));
+    robotHeading = heading;
     invalidate();
+  }
+
+  private PathPoint toFraction(float x, float y) {
+    PathPoint start = stroke.get(0);
+    return new PathPoint(start.x + x / areaSizeM, start.y - y / areaSizeM);
   }
 
   @Override
   protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-    float margin = GRID_MARGIN_DP * getResources().getDisplayMetrics().density;
-    float side = Math.min(width, height) - 2 * margin;
+    float side = Math.max(1f, Math.min(width, height));
     float left = (width - side) / 2f;
     float top = (height - side) / 2f;
     gridBounds.set(left, top, left + side, top + side);
-    clear();
+
+    float radius = CORNER_RADIUS_DP * density;
+    corners.reset();
+    corners.setFillType(Path.FillType.EVEN_ODD);
+    corners.addRect(0f, 0f, width, height, Path.Direction.CW);
+    corners.addRoundRect(gridBounds, radius, radius, Path.Direction.CW);
   }
 
   @Override
   public boolean onTouchEvent(MotionEvent event) {
     if (!drawingEnabled) return false;
 
-    float x = clamp(event.getX(), gridBounds.left, gridBounds.right);
-    float y = clamp(event.getY(), gridBounds.top, gridBounds.bottom);
     switch (event.getActionMasked()) {
       case MotionEvent.ACTION_DOWN:
-        clear();
-        stroke.add(new PathPoint(x, y));
-        strokePath.moveTo(x, y);
+        currentStroke = new ArrayList<>();
+        addTouch(event.getX(), event.getY());
         break;
       case MotionEvent.ACTION_MOVE:
-        stroke.add(new PathPoint(x, y));
-        strokePath.lineTo(x, y);
+        if (currentStroke == null) return false;
+        // Android bundles several finger positions into one event.
+        for (int i = 0; i < event.getHistorySize(); i++) {
+          addTouch(event.getHistoricalX(i), event.getHistoricalY(i));
+        }
+        addTouch(event.getX(), event.getY());
         break;
       case MotionEvent.ACTION_UP:
         performClick();
-        if (onStrokeFinishedListener != null) onStrokeFinishedListener.onStrokeFinished();
+        finishStroke();
         break;
       case MotionEvent.ACTION_CANCEL:
-        clear();
+        currentStroke = null;
         break;
       default:
-        return false;
+        return true;
     }
     invalidate();
     return true;
+  }
+
+  private void addTouch(float x, float y) {
+    currentStroke.add(
+        new PathPoint(
+            clampToGrid((x - gridBounds.left) / gridBounds.width()),
+            clampToGrid((y - gridBounds.top) / gridBounds.height())));
+  }
+
+  private void finishStroke() {
+    if (currentStroke == null) return;
+    List<PathPoint> finished = currentStroke;
+    currentStroke = null;
+    float length = 0f;
+    for (int i = 1; i < finished.size(); i++) {
+      length += finished.get(i - 1).distanceTo(finished.get(i));
+    }
+    // A touch by accident must not replace the drawing.
+    if (length >= MIN_STROKE_LENGTH) replaceStroke(finished);
   }
 
   @Override
@@ -176,39 +258,91 @@ public class DrawingView extends View {
 
   @Override
   protected void onDraw(Canvas canvas) {
-    canvas.drawRect(gridBounds, backgroundPaint);
+    canvas.drawColor(cornerPaint.getColor());
     drawGridLines(canvas);
-    canvas.drawPath(strokePath, strokePaint);
-    canvas.drawPath(trailPath, trailPaint);
-    if (hasRobotPosition) {
-      canvas.drawCircle(
-          robotX,
-          robotY,
-          ROBOT_DOT_RADIUS_DP * getResources().getDisplayMetrics().density,
+    canvas.drawPath(corners, cornerPaint);
+    float radius = CORNER_RADIUS_DP * density;
+    canvas.drawRoundRect(gridBounds, radius, radius, borderPaint);
+    if (currentStroke != null) {
+      canvas.drawPath(toScreen(currentStroke), linePaint);
+    } else if (hasStroke()) {
+      canvas.drawPath(toScreen(stroke), linePaint);
+      drawEnd(canvas);
+      drawStart(canvas);
+    }
+    if (!trail.isEmpty()) {
+      canvas.drawPath(toScreen(trail), trailPaint);
+      PathPoint robot = trail.get(trail.size() - 1);
+      drawArrow(
+          canvas,
+          screenX(robot),
+          screenY(robot),
+          robotHeading,
+          ROBOT_SIZE_DP * density,
           robotPaint);
     }
   }
 
+  private void drawEnd(Canvas canvas) {
+    PathPoint end = stroke.get(stroke.size() - 1);
+    canvas.drawCircle(screenX(end), screenY(end), START_RADIUS_DP * density, endPaint);
+  }
+
+  /** A dot with an arrow for the direction the robot has to face. */
+  private void drawStart(Canvas canvas) {
+    float radius = START_RADIUS_DP * density;
+    float x = screenX(stroke.get(0));
+    float y = screenY(stroke.get(0));
+    canvas.drawCircle(x, y, radius, startPaint);
+    if (trail.isEmpty()) drawArrow(canvas, x, y - 3 * radius, 0f, radius, startPaint);
+  }
+
+  private void drawArrow(Canvas canvas, float x, float y, float heading, float size, Paint paint) {
+    Path arrow = new Path();
+    arrow.moveTo(0f, -size);
+    arrow.lineTo(0.7f * size, 0.8f * size);
+    arrow.lineTo(0f, 0.4f * size);
+    arrow.lineTo(-0.7f * size, 0.8f * size);
+    arrow.close();
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate((float) Math.toDegrees(heading));
+    canvas.drawPath(arrow, paint);
+    canvas.restore();
+  }
+
   private void drawGridLines(Canvas canvas) {
-    float cellSizePx = gridBounds.width() / gridCells;
-    for (int i = 0; i <= gridCells; i++) {
-      float offset = i * cellSizePx;
-      canvas.drawLine(
-          gridBounds.left + offset,
-          gridBounds.top,
-          gridBounds.left + offset,
-          gridBounds.bottom,
-          gridPaint);
-      canvas.drawLine(
-          gridBounds.left,
-          gridBounds.top + offset,
-          gridBounds.right,
-          gridBounds.top + offset,
-          gridPaint);
+    float cellSize = gridBounds.width() / GRID_CELLS;
+    for (int i = 0; i <= GRID_CELLS; i++) {
+      float x = gridBounds.left + i * cellSize;
+      float y = gridBounds.top + i * cellSize;
+      canvas.drawLine(x, gridBounds.top, x, gridBounds.bottom, gridPaint);
+      canvas.drawLine(gridBounds.left, y, gridBounds.right, y, gridPaint);
     }
   }
 
-  private static float clamp(float value, float min, float max) {
-    return Math.max(min, Math.min(max, value));
+  private Path toScreen(List<PathPoint> points) {
+    Path screenPath = new Path();
+    for (int i = 0; i < points.size(); i++) {
+      PathPoint point = points.get(i);
+      if (i == 0) {
+        screenPath.moveTo(screenX(point), screenY(point));
+      } else {
+        screenPath.lineTo(screenX(point), screenY(point));
+      }
+    }
+    return screenPath;
+  }
+
+  private float screenX(PathPoint point) {
+    return gridBounds.left + point.x * gridBounds.width();
+  }
+
+  private float screenY(PathPoint point) {
+    return gridBounds.top + point.y * gridBounds.height();
+  }
+
+  private static float clampToGrid(float fraction) {
+    return Math.max(0f, Math.min(1f, fraction));
   }
 }

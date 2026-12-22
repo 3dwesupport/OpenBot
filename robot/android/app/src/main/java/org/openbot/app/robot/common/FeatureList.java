@@ -103,7 +103,7 @@ public class FeatureList {
             R.drawable.ic_baseline_golf_course,
             "#1BBFBF"));
     subCategories.add(
-        new SubCategory(DRAWING, R.string.tile_drawing, R.drawable.ic_draw, "#E5A663"));
+        new SubCategory(DRAWING, R.string.tile_drawing, R.drawable.ic_draw, "#DC143C"));
     subCategories.add(
         new SubCategory(
             MODEL_MANAGEMENT,

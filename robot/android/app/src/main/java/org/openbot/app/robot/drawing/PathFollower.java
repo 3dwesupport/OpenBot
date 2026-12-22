@@ -18,7 +18,7 @@ public final class PathFollower {
   }
 
   // Control values are fractions of the full motor command (255), whatever the speed mode.
-  private static final float MAX_SPEED = 0.6f;
+  public static final float DEFAULT_MAX_SPEED = 0.6f;
   // Below this the motors only hum.
   private static final float MIN_SPEED = 0.4f;
   private static final float TURN_GAIN = 0.6f;
@@ -46,6 +46,7 @@ public final class PathFollower {
   private static final Control STOP = new Control(0f, 0f);
 
   private final List<PathPoint> waypoints;
+  private final float maxSpeed;
   private final boolean[] slowApproach;
   // Unit vector along the segment that ends at each waypoint.
   private final PathPoint[] segmentDirections;
@@ -61,8 +62,14 @@ public final class PathFollower {
 
   /** @param waypoints in meters from the robot's start, as returned by {@link PathPlanner} */
   public PathFollower(List<PathPoint> waypoints) {
+    this(waypoints, DEFAULT_MAX_SPEED);
+  }
+
+  /** @param maxSpeed as a fraction of the full motor command */
+  public PathFollower(List<PathPoint> waypoints, float maxSpeed) {
     if (waypoints.isEmpty()) throw new IllegalArgumentException("No waypoints to follow");
     this.waypoints = waypoints;
+    this.maxSpeed = maxSpeed;
     this.slowApproach = findSlowApproachPoints(waypoints);
     this.segmentDirections = findSegmentDirections(waypoints);
   }
@@ -131,9 +138,9 @@ public final class PathFollower {
       return new Control(rotation, -rotation);
     }
 
-    float speed = MAX_SPEED * (1f - misalignment / TURN_IN_PLACE_ANGLE_RAD);
+    float speed = maxSpeed * (1f - misalignment / TURN_IN_PLACE_ANGLE_RAD);
     if (slowApproach[targetIndex]) {
-      speed = Math.min(speed, MAX_SPEED * distance / SLOW_DOWN_DISTANCE_M);
+      speed = Math.min(speed, maxSpeed * distance / SLOW_DOWN_DISTANCE_M);
     }
     speed = Math.max(speed, MIN_SPEED + boost);
     return new Control(speed + turn, speed - turn);
