@@ -201,19 +201,24 @@
 "pointGoalModelFailure" = "Die Navigationssteuerung konnte nicht initialisiert werden.";
 
 /* Drawing Robot */
-"drawingRobot" = "Zeichenroboter";
-"drawingRobotHint" = "Wähle eine Form oder zeichne eine Linie in das Feld. Die Zeichnung beginnt direkt unter der Kamera des Handys, der obere Rand liegt geradeaus. Setze den Stift dort an und drücke Start.";
-"drawingRobotDrawHint" = "Zeichne eine durchgehende Linie in das Feld.";
-"drawingRobotTooShort" = "Die Linie ist zu kurz. Zeichne eine größere Form.";
-"drawingRobotLines" = "%d Linien bereit. Drücke Start zum Zeichnen.";
-"drawingRobotProgress" = "Zeichne Linie %d von %d";
-"drawingRobotDone" = "Zeichnung fertig.";
-"drawingRobotStopped" = "Zeichnen gestoppt.";
-"drawingRobotWaitTracking" = "Das Tracking ist noch nicht bereit. Bewege den Roboter etwas und versuche es erneut.";
-"drawingRobotNotConnected" = "Verbinde zuerst den Roboter über Bluetooth.";
+"drawingRobot" = "Zeichnen & Fahren";
+"drawingRobotHint" = "Zeichne einen Weg für deinen Roboter";
+"drawingRobotReady" = "Stelle den Roboter an den Anfang der Linie, nach oben ausgerichtet, und drücke Start.";
+"drawingRobotTooShort" = "Die Linie ist zu kurz. Zeichne eine längere Linie.";
+"drawingRobotNotConnected" = "Verbinde zuerst den Roboter.";
+"drawingRobotWaitTracking" = "Noch kein Tracking. Bewege das Handy langsam und versuche es erneut.";
 "drawingRobotNoAR" = "Dieses Gerät unterstützt kein ARKit-Welttracking.";
-"drawingRobotSize" = "Größe %d cm";
-"drawingRobotPower" = "Motorleistung %d%%";
+"drawingRobotDriving" = "Der Roboter zeichnet die Linie. Drücke Stopp zum Abbrechen.";
+"drawingRobotDone" = "Fertig. Drücke Start, um sie erneut zu zeichnen, oder zeichne eine neue Linie.";
+"drawingRobotOffCourse" = "Der Roboter ist vom Pfad abgekommen und wurde gestoppt.";
+"drawingRobotStart" = "Roboter starten";
+"drawingRobotBack" = "Zurück";
+"drawingRobotUndo" = "Rückgängig";
+"drawingRobotRedo" = "Wiederholen";
+"drawingRobotClear" = "Löschen";
+"drawingRobotPathSize" = "Größe";
+"drawingRobotSize" = "%1$d × %1$d m";
+"drawingRobotSpeed" = "Tempo";
 
 /* Model Management filter dropdown */
 "modelFilterAll" = "Alle";

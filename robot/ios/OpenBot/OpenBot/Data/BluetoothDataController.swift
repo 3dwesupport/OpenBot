@@ -21,6 +21,7 @@ class bluetoothDataController: CMDeviceMotion, CBCentralManagerDelegate, CBPerip
     var bumperData: String = ""
     var writeCharacteristics: CBCharacteristic?
     var robotInfo: String = ""
+    private var heartbeatTimer: DispatchSourceTimer?
 
     required init?(coder: NSCoder) {
         super.init()
@@ -92,6 +93,7 @@ class bluetoothDataController: CMDeviceMotion, CBCentralManagerDelegate, CBPerip
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         print("disconnected from :", peripheral)
         isBluetoothConnected = false
+        stopHeartbeat()
         NotificationCenter.default.post(name: .bluetoothDisconnected, object: nil)
     }
 
@@ -128,6 +130,7 @@ class bluetoothDataController: CMDeviceMotion, CBCentralManagerDelegate, CBPerip
             for characteristic in characteristics {
                 if (characteristic.properties == .write || characteristic.properties == .writeWithoutResponse) {
                     writeCharacteristics = characteristic;
+                    startHeartbeat()
                 } else if (characteristic.properties == .notify || characteristic.properties == .read) {
                     subscribeToNotifications(peripheral: discoveredPeripheral, characteristic: characteristic)
                     readValue(characteristic: characteristic)
@@ -216,6 +219,25 @@ class bluetoothDataController: CMDeviceMotion, CBCentralManagerDelegate, CBPerip
                 discoveredPeripheral.writeValue(dataToSend!, for: writeCharacteristics, type: CBCharacteristicWriteType.withoutResponse)
             }
         }
+    }
+
+    /// While it runs, the robot stops by itself when the connection is lost. The robot remembers the timeout even
+    /// after a disconnect, so this has to run during every connection.
+    private func startHeartbeat() {
+        stopHeartbeat()
+        // Not on the main thread: when that is busy for a moment, the robot must not stop.
+        let timer = DispatchSource.makeTimerSource(queue: .global(qos: .userInitiated))
+        timer.schedule(deadline: .now(), repeating: .milliseconds(250))
+        timer.setEventHandler { [weak self] in
+            self?.sendData(payload: "h750\n")
+        }
+        timer.resume()
+        heartbeatTimer = timer
+    }
+
+    private func stopHeartbeat() {
+        heartbeatTimer?.cancel()
+        heartbeatTimer = nil
     }
 
     func sendDataFromJs(payloadData: String) {

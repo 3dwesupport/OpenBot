@@ -1,104 +1,115 @@
 //
-// Drawing robot: draw a shape (or pick one), press Start, and the robot traces it on the floor with a pen.
+// Draw & Drive: draw a line on the grid, press Start, and the robot drives it on the floor.
 // ARKit tracks where the robot really is, so wheel slip is corrected while it drives.
 //
 
 import Foundation
 import UIKit
-import SceneKit
 import ARKit
 import CoreBluetooth
 import simd
 
-class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
-    private var sceneView: ARSCNView!
+class DrawingRobotFragment: UIViewController, ARSessionDelegate {
+    private let session = ARSession()
     private let bluetooth = bluetoothDataController.shared
 
+    private let topStack = UIStackView(), bottomStack = UIStackView()
     private let canvas = DrawingCanvasView()
-    private let shapePicker = UISegmentedControl()
-    private let sizeLabel = UILabel(), sizeSlider = UISlider()
-    private let powerLabel = UILabel(), powerSlider = UISlider()
-    private let panel = UIView()
-    private let panelStack = UIStackView()
-    private let startButton = UIButton(type: .system)
-    private let stopButton = UIButton(type: .system)
-    private let hintLabel = ToastLabel()
-    private var hintHideWork: DispatchWorkItem?
+    private let bluetoothButton = UIButton(type: .custom)
+    private let statusLabel = UILabel()
+    private let undoButton = UIButton(type: .system), redoButton = UIButton(type: .system), clearButton = UIButton(type: .system)
+    private let sizeLabel = UILabel(), speedLabel = UILabel()
+    private var sizeButtons: [UIButton] = []
+    private let speedSlider = UISlider()
+    private let startButton = UIButton(type: .system), stopButton = UIButton(type: .system)
+    private var portraitConstraints: [NSLayoutConstraint] = [], landscapeConstraints: [NSLayoutConstraint] = []
 
-    /// The pickable shapes plus the last segment, "draw your own".
-    private static let shapeSymbols = ["square", "triangle", "star", "house", "circle", "scribble"]
-    private static let freehandIndex = shapeSymbols.count - 1
+    /// The grid stands for a floor area this many meters wide.
+    private static let areaSizes = [1, 2, 3]
+    private static let minSpeed: Float = 40, maxSpeed: Float = 75, speedStep: Float = 5
 
     // Settings, remembered between runs.
-    private static let sizeKey = "drawingRobot.sizeCm"
-    private static let powerKey = "drawingRobot.powerPercent"
+    private static let sizeKey = "drawingRobot.areaMeters"
+    private static let speedKey = "drawingRobot.speedPercent"
+
+    /// Waypoints in meters from the start of the line. Empty when there is nothing to drive.
+    private var plannedPath: [SIMD2<Float>] = []
+    private var areaMeters = 1
 
     // Latest camera pose from ARKit (main thread).
-    private var pose: (position: simd_float3, orientation: simd_quatf, tracking: Bool)?
-    private var floorY: Float?
-    private let previewRoot = SCNNode()
-    private var lastPreview: TimeInterval = 0
-    private var lastFloorCheck: TimeInterval = 0
+    private var pose: (position: simd_float3, orientation: simd_quatf, tracking: Tracking)?
+    private enum Tracking {
+        case normal
+        /// Less accurate for a moment, for example while the robot turns quickly.
+        case limited
+        case lost
+    }
 
     // Drawing run (main thread).
     private var isRunning = false
-    private var controller: DrawingController?
-    private var runStart: (point: SIMD2<Float>, forward: SIMD2<Float>)?
-    private var lastPoseTime: TimeInterval = 0
+    private var follower: PathFollower?
+    private var startPose: StartPose?
+    private var lastUpdate: TimeInterval = 0
     private var trackingLimitedSince: TimeInterval?
-    private var safetyTimer: Timer?
-    private var lastControl: (left: Int, right: Int)?
-    private var lastSend: TimeInterval = 0
-    private var lastLine = 0
+    /// Runs on its own queue, so it still works when the main thread or ARKit hangs.
+    private var watchdog: DispatchSourceTimer?
+    private let watchdogQueue = DispatchQueue(label: "DrawingWatchdog", qos: .userInitiated)
+    /// Only used on `watchdogQueue`.
+    private var lastPoseTime: TimeInterval = 0
 
     private static let watchdogTimeout: TimeInterval = 0.7
-    private static let safetyTick: TimeInterval = 0.25
+    private static let watchdogCheck: TimeInterval = 0.2
     private static let trackingLimitedTimeout: TimeInterval = 2
     private static let stopResendDelay: TimeInterval = 0.1
-    /// Commands are sent at most this often, so Bluetooth isn't flooded at the camera's 60 fps.
-    private static let sendInterval: TimeInterval = 0.05
+    /// ARKit gives 60 poses a second and Android 30, which `PathFollower` is made for. So every second one is skipped.
+    private static let minUpdateInterval: TimeInterval = 0.025
 
     // MARK: - Life cycle
 
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        sceneView = ARSCNView(frame: view.bounds)
-        sceneView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        sceneView.scene = SCNScene()
-        sceneView.scene.rootNode.addChildNode(previewRoot)
-        sceneView.delegate = self
-        view.addSubview(sceneView)
-        setupNavigationBarItem()
-        setupPanel()
-        setupButtons()
-        setupHintLabel()
-        NotificationCenter.default.addObserver(self, selector: #selector(appWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
-        selectShape(DrawingShape.square.rawValue)
-        showHint(Strings.drawingRobotHint)
+        overrideUserInterfaceStyle = .light
+        view.backgroundColor = .white
+        // ARKit runs without showing the camera: it is only needed to know where the robot is.
+        session.delegate = self
+        setupViews()
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(appWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(updateConnection), name: .bluetoothConnected, object: nil)
+        center.addObserver(self, selector: #selector(updateConnection), name: .bluetoothDisconnected, object: nil)
+        canvas.onDrawingChanged = { [weak self] in self?.planPath() }
+        planPath()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: animated)
+        updateConnection()
         guard ARWorldTrackingConfiguration.isSupported else {
-            showHint(Strings.drawingRobotNoAR)
+            showStatus(Strings.drawingRobotNoAR)
             return
         }
-        let configuration = ARWorldTrackingConfiguration()
-        configuration.planeDetection = [.horizontal]
-        floorY = nil
-        sceneView.session.run(configuration)
+        pose = nil
+        session.run(ARWorldTrackingConfiguration())
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        stopDriving()
-        sceneView.session.pause()
+        navigationController?.setNavigationBarHidden(false, animated: animated)
+        // Leaving the screen must never leave the robot driving.
+        finishRun(Strings.drawingRobotReady)
+        session.pause()
     }
 
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        // Canvas and settings side by side in landscape, stacked in portrait.
-        panelStack.axis = view.bounds.width > view.bounds.height ? .horizontal : .vertical
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        // The grid next to the controls in landscape, between them in portrait.
+        let isLandscape = view.bounds.width > view.bounds.height
+        NSLayoutConstraint.deactivate(isLandscape ? portraitConstraints : landscapeConstraints)
+        NSLayoutConstraint.activate(isLandscape ? landscapeConstraints : portraitConstraints)
+        bottomStack.spacing = isLandscape ? 4 : 10
     }
 
     deinit {
@@ -107,433 +118,443 @@ class DrawingRobotFragment: UIViewController, ARSCNViewDelegate {
 
     // MARK: - UI
 
-    private func setupPanel() {
-        panel.backgroundColor = UIColor.black.withAlphaComponent(0.55)
-        panel.layer.cornerRadius = 14
-        view.addSubview(panel)
-
-        canvas.translatesAutoresizingMaskIntoConstraints = false
+    private func setupViews() {
         canvas.accessibilityLabel = Strings.drawingRobot
-        canvas.onStrokeFinished = { [weak self] stroke in
-            self?.strokeFinished(stroke)
-        }
 
-        for (index, symbol) in DrawingRobotFragment.shapeSymbols.enumerated() {
-            shapePicker.insertSegment(with: UIImage(systemName: symbol), at: index, animated: false)
-        }
-        shapePicker.selectedSegmentTintColor = .white
-        shapePicker.backgroundColor = UIColor.white.withAlphaComponent(0.25)
-        shapePicker.addTarget(self, action: #selector(shapeChanged), for: .valueChanged)
+        statusLabel.numberOfLines = 0
+        statusLabel.textAlignment = .center
+        statusLabel.textColor = .darkGray
+        statusLabel.font = .systemFont(ofSize: 14)
+        // Room for two lines, so the grid doesn't jump when the text changes.
+        statusLabel.heightAnchor.constraint(greaterThanOrEqualToConstant: 34).isActive = true
 
-        let drawColumn = UIStackView(arrangedSubviews: [canvas, shapePicker])
-        drawColumn.axis = .vertical
-        drawColumn.spacing = 8
-
-        let defaults = UserDefaults.standard
-        configure(slider: sizeSlider, min: 20, max: 100, value: defaults.object(forKey: DrawingRobotFragment.sizeKey) as? Float ?? 40)
-        configure(slider: powerSlider, min: 30, max: 100, value: defaults.object(forKey: DrawingRobotFragment.powerKey) as? Float ?? 50)
-        let settingsColumn = UIStackView(arrangedSubviews: [sizeLabel, sizeSlider, powerLabel, powerSlider])
-        settingsColumn.axis = .vertical
-        settingsColumn.spacing = 2
-        for label in [sizeLabel, powerLabel] {
-            label.textColor = .white
-            label.font = UIFont.systemFont(ofSize: 13)
-            label.adjustsFontSizeToFitWidth = true
-        }
-        settingsColumn.setCustomSpacing(10, after: sizeSlider)
-        updateSettingLabels()
-
-        panelStack.addArrangedSubview(drawColumn)
-        panelStack.addArrangedSubview(settingsColumn)
-        panelStack.spacing = 12
-        panelStack.alignment = .top
-        panel.addSubview(panelStack)
-
-        panel.translatesAutoresizingMaskIntoConstraints = false
-        panelStack.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            panel.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            panel.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-            panelStack.topAnchor.constraint(equalTo: panel.topAnchor, constant: 10),
-            panelStack.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 10),
-            panelStack.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -10),
-            panelStack.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -10),
-            canvas.widthAnchor.constraint(equalToConstant: 200),
-            canvas.heightAnchor.constraint(equalToConstant: 200),
-            shapePicker.heightAnchor.constraint(equalToConstant: 32),
-            settingsColumn.widthAnchor.constraint(equalToConstant: 200),
+        configure(tool: undoButton, symbol: "arrow.uturn.backward", label: Strings.drawingRobotUndo, action: #selector(undoPressed))
+        configure(tool: redoButton, symbol: "arrow.uturn.forward", label: Strings.drawingRobotRedo, action: #selector(redoPressed))
+        configure(tool: clearButton, symbol: "trash.fill", label: Strings.drawingRobotClear, action: #selector(clearPressed))
+        let tools = UIStackView(arrangedSubviews: [
+            captioned(undoButton, Strings.drawingRobotUndo), captioned(redoButton, Strings.drawingRobotRedo),
+            captioned(clearButton, Strings.drawingRobotClear),
         ])
+        tools.distribution = .fillEqually
+
+        let divider = UIView()
+        divider.backgroundColor = Colors.drawingGrid
+        divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
+
+        topStack.axis = .vertical
+        topStack.spacing = 4
+        [makeHeader(), statusLabel].forEach(topStack.addArrangedSubview)
+
+        bottomStack.axis = .vertical
+        [tools, divider, titled(Strings.drawingRobotPathSize, value: sizeLabel), makeSizePicker(),
+         titled(Strings.drawingRobotSpeed, value: speedLabel), speedSlider, makeStartStop()].forEach(bottomStack.addArrangedSubview)
+        setupSpeedSlider()
+        setupConstraints()
     }
 
-    private func configure(slider: UISlider, min: Float, max: Float, value: Float) {
-        slider.minimumValue = min
-        slider.maximumValue = max
-        slider.value = Swift.min(max, Swift.max(min, value))
-        slider.addTarget(self, action: #selector(settingChanged), for: .valueChanged)
+    private func makeHeader() -> UIView {
+        let header = UIView()
+        let back = UIButton(type: .system)
+        configure(tool: back, symbol: "chevron.left", label: Strings.drawingRobotBack, action: #selector(backPressed))
+        let title = UILabel()
+        title.text = Strings.drawingRobot
+        title.font = .boldSystemFont(ofSize: 22)
+        title.textColor = .black
+        title.textAlignment = .center
+        title.adjustsFontSizeToFitWidth = true
+        bluetoothButton.accessibilityLabel = Strings.bluetooth
+        bluetoothButton.addTarget(self, action: #selector(bluetoothPressed), for: .touchUpInside)
+        for item in [back, title, bluetoothButton] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            header.addSubview(item)
+            item.centerYAnchor.constraint(equalTo: header.centerYAnchor).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            header.heightAnchor.constraint(equalToConstant: 44),
+            back.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            title.leadingAnchor.constraint(equalTo: back.trailingAnchor, constant: 8),
+            title.trailingAnchor.constraint(equalTo: bluetoothButton.leadingAnchor, constant: -8),
+            bluetoothButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            bluetoothButton.widthAnchor.constraint(equalToConstant: 44),
+            bluetoothButton.heightAnchor.constraint(equalToConstant: 44),
+        ])
+        return header
     }
 
-    private func updateSettingLabels() {
-        sizeLabel.text = String(format: Strings.drawingRobotSize, Int(sizeSlider.value.rounded()))
-        powerLabel.text = String(format: Strings.drawingRobotPower, Int(powerSlider.value.rounded()))
+    /// A round gray button.
+    private func configure(tool button: UIButton, symbol: String, label: String, action: Selector) {
+        button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(weight: .semibold)), for: .normal)
+        button.tintColor = .black
+        button.backgroundColor = Colors.drawingOption
+        button.layer.cornerRadius = 22
+        button.accessibilityLabel = label
+        button.addTarget(self, action: action, for: .touchUpInside)
+        button.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 44).isActive = true
     }
 
-    private func setupButtons() {
-        configure(button: startButton, symbol: "play.fill", color: .systemGreen, label: Strings.startLabel)
+    private func captioned(_ button: UIButton, _ text: String) -> UIView {
+        let caption = UILabel()
+        caption.text = text
+        caption.font = .systemFont(ofSize: 12)
+        caption.textColor = .darkGray
+        caption.isAccessibilityElement = false
+        let stack = UIStackView(arrangedSubviews: [button, caption])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 2
+        return stack
+    }
+
+    private func titled(_ text: String, value: UILabel) -> UIView {
+        let title = UILabel()
+        title.text = text
+        title.font = .boldSystemFont(ofSize: 16)
+        title.textColor = .black
+        value.font = .systemFont(ofSize: 15)
+        value.textColor = .darkGray
+        value.setContentHuggingPriority(.required, for: .horizontal)
+        return UIStackView(arrangedSubviews: [title, value])
+    }
+
+    private func makeSizePicker() -> UIView {
+        for size in DrawingRobotFragment.areaSizes {
+            let button = UIButton(type: .custom)
+            button.tag = size
+            button.setTitle(String(format: Strings.drawingRobotSize, size), for: .normal)
+            button.setTitleColor(.black, for: .normal)
+            button.setTitleColor(.white, for: .selected)
+            button.titleLabel?.font = .systemFont(ofSize: 15)
+            button.layer.cornerRadius = 22
+            button.addTarget(self, action: #selector(sizePressed), for: .touchUpInside)
+            sizeButtons.append(button)
+        }
+        let picker = UIStackView(arrangedSubviews: sizeButtons)
+        picker.distribution = .fillEqually
+        picker.backgroundColor = Colors.drawingOption
+        picker.layer.cornerRadius = 22
+        picker.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        let saved = UserDefaults.standard.integer(forKey: DrawingRobotFragment.sizeKey)
+        areaMeters = DrawingRobotFragment.areaSizes.contains(saved) ? saved : 1
+        return picker
+    }
+
+    private func setupSpeedSlider() {
+        speedSlider.minimumValue = DrawingRobotFragment.minSpeed
+        speedSlider.maximumValue = DrawingRobotFragment.maxSpeed
+        speedSlider.value = UserDefaults.standard.object(forKey: DrawingRobotFragment.speedKey) as? Float ?? 60
+        speedSlider.minimumTrackTintColor = Colors.drawingBlue
+        speedSlider.accessibilityLabel = Strings.drawingRobotSpeed
+        speedSlider.addTarget(self, action: #selector(speedChanged), for: .valueChanged)
+        showSpeed()
+    }
+
+    private func makeStartStop() -> UIView {
+        configure(main: startButton, symbol: "play.fill", title: Strings.drawingRobotStart, color: Colors.drawingBlue)
         startButton.addTarget(self, action: #selector(startPressed), for: .touchUpInside)
-        configure(button: stopButton, symbol: "stop.fill", color: .systemRed, label: Strings.stopLabel)
+        configure(main: stopButton, symbol: "stop.fill", title: Strings.stopLabel, color: UIColor(red: 0.8, green: 0, blue: 0, alpha: 1))
         // Stop on finger down, not on release, so the robot stops the moment the button is touched.
         stopButton.addTarget(self, action: #selector(stopPressed), for: .touchDown)
-        stopButton.isHidden = true
-        for button in [startButton, stopButton] {
-            view.addSubview(button)
-            button.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([
-                button.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -24),
-                button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
-                button.widthAnchor.constraint(equalToConstant: 64),
-                button.heightAnchor.constraint(equalToConstant: 64),
-            ])
-        }
+        return UIStackView(arrangedSubviews: [startButton, stopButton])
     }
 
-    private func configure(button: UIButton, symbol: String, color: UIColor, label: String) {
+    private func configure(main button: UIButton, symbol: String, title: String, color: UIColor) {
         button.setImage(UIImage(systemName: symbol), for: .normal)
+        button.setTitle("  " + title, for: .normal)
+        button.accessibilityLabel = title
+        button.titleLabel?.font = .systemFont(ofSize: 18, weight: .medium)
+        button.setTitleColor(.white, for: .normal)
         button.tintColor = .white
         button.backgroundColor = color
-        button.layer.cornerRadius = 32
-        button.accessibilityLabel = label
+        button.layer.cornerRadius = 25
+        button.heightAnchor.constraint(equalToConstant: 50).isActive = true
     }
 
-    private func setupHintLabel() {
-        hintLabel.textInsets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
-        hintLabel.numberOfLines = 0
-        hintLabel.textAlignment = .center
-        hintLabel.textColor = .white
-        hintLabel.font = UIFont.systemFont(ofSize: 15)
-        hintLabel.backgroundColor = UIColor.black.withAlphaComponent(0.7)
-        hintLabel.layer.cornerRadius = 10
-        hintLabel.clipsToBounds = true
-        hintLabel.alpha = 0
-        view.addSubview(hintLabel)
-        hintLabel.translatesAutoresizingMaskIntoConstraints = false
+    private func setupConstraints() {
+        for item in [topStack, canvas, bottomStack] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(item)
+        }
+        let safe = view.safeAreaLayoutGuide
+        // The space the grid can use. The grid is the largest square that fits in it.
+        let space = UILayoutGuide()
+        view.addLayoutGuide(space)
+        let fillWidth = canvas.widthAnchor.constraint(equalTo: space.widthAnchor)
+        fillWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            hintLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            hintLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
-            hintLabel.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 16),
-            hintLabel.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -16),
+            canvas.heightAnchor.constraint(equalTo: canvas.widthAnchor),
+            canvas.widthAnchor.constraint(lessThanOrEqualTo: space.widthAnchor),
+            canvas.heightAnchor.constraint(lessThanOrEqualTo: space.heightAnchor),
+            canvas.centerXAnchor.constraint(equalTo: space.centerXAnchor),
+            canvas.centerYAnchor.constraint(equalTo: space.centerYAnchor),
+            fillWidth,
+            space.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            topStack.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
+            topStack.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+            bottomStack.leadingAnchor.constraint(equalTo: topStack.leadingAnchor),
+            bottomStack.trailingAnchor.constraint(equalTo: topStack.trailingAnchor),
+            bottomStack.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
         ])
+        portraitConstraints = [
+            topStack.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            space.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+            space.topAnchor.constraint(equalTo: topStack.bottomAnchor, constant: 8),
+            space.bottomAnchor.constraint(equalTo: bottomStack.topAnchor, constant: -10),
+        ]
+        landscapeConstraints = [
+            space.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
+            space.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
+            space.widthAnchor.constraint(equalTo: safe.widthAnchor, multiplier: 0.5, constant: -24),
+            topStack.leadingAnchor.constraint(equalTo: space.trailingAnchor, constant: 16),
+            bottomStack.topAnchor.constraint(greaterThanOrEqualTo: topStack.bottomAnchor),
+        ]
     }
 
-    /// Shows a hint; `sticky` keeps it up (progress while drawing), otherwise it fades after 4 s.
-    private func showHint(_ text: String, sticky: Bool = false) {
-        hintHideWork?.cancel()
-        hintLabel.text = text
-        UIView.animate(withDuration: 0.2) { self.hintLabel.alpha = 1 }
-        guard !sticky else {
-            return
-        }
-        let work = DispatchWorkItem { [weak self] in
-            UIView.animate(withDuration: 0.3) { self?.hintLabel.alpha = 0 }
-        }
-        hintHideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
+    private func showStatus(_ text: String) {
+        statusLabel.text = text
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 
-    private func setupNavigationBarItem() {
-        if let icon = UIImage(named: "back")?.withRenderingMode(.alwaysOriginal) {
-            navigationItem.leftBarButtonItem = UIBarButtonItem(image: icon, title: Strings.drawingRobot, target: self, action: #selector(back(sender:)), titleColor: Colors.navigationColor ?? .white)
+    /// The same icon as on the other driving screens.
+    @objc private func updateConnection() {
+        bluetoothButton.setImage(isBluetoothConnected ? Images.bluetoothConnected_v2 : Images.bluetoothDisconnected_v2, for: .normal)
+        if isRunning && !isBluetoothConnected {
+            // Otherwise the robot would suddenly drive on after a reconnect.
+            finishRun(Strings.drawingRobotNotConnected)
         }
     }
 
-    @objc private func back(sender: UIBarButtonItem) {
-        _ = navigationController?.popViewController(animated: true)
+    private func updateButtons() {
+        undoButton.isEnabled = !isRunning && canvas.canUndo
+        redoButton.isEnabled = !isRunning && canvas.canRedo
+        clearButton.isEnabled = !isRunning && !canvas.stroke.isEmpty
+        speedSlider.isEnabled = !isRunning
+        for button in sizeButtons {
+            button.isEnabled = !isRunning
+            button.isSelected = button.tag == areaMeters
+            button.backgroundColor = button.isSelected ? Colors.drawingBlue : .clear
+        }
+        startButton.isEnabled = !plannedPath.isEmpty
+        startButton.alpha = startButton.isEnabled ? 1 : 0.4
+        startButton.isHidden = isRunning
+        stopButton.isHidden = !isRunning
+    }
+
+    @objc private func backPressed() {
+        navigationController?.popViewController(animated: true)
+    }
+
+    @objc private func bluetoothPressed() {
+        if let screen = storyboard?.instantiateViewController(withIdentifier: Strings.bluetoothScreen) {
+            navigationController?.pushViewController(screen, animated: true)
+        }
     }
 
     // MARK: - Choosing the drawing
 
-    @objc private func shapeChanged() {
-        selectShape(shapePicker.selectedSegmentIndex)
+    @objc private func undoPressed() { canvas.undo() }
+    @objc private func redoPressed() { canvas.redo() }
+    @objc private func clearPressed() { canvas.clear() }
+
+    @objc private func sizePressed(_ sender: UIButton) {
+        areaMeters = sender.tag
+        UserDefaults.standard.set(areaMeters, forKey: DrawingRobotFragment.sizeKey)
+        canvas.clearTrail()
+        planPath()
     }
 
-    private func selectShape(_ index: Int) {
-        shapePicker.selectedSegmentIndex = index
-        if let shape = DrawingShape(rawValue: index), let path = DrawingMath.prepare(shape.points) {
-            canvas.setPath(path)
+    private func planPath() {
+        plannedPath = PathPlanner.plan(canvas.stroke, areaSize: areaSize)
+        sizeLabel.text = String(format: Strings.drawingRobotSize, areaMeters)
+        if canvas.stroke.isEmpty {
+            showStatus(Strings.drawingRobotHint)
         } else {
-            canvas.clear()
-            showHint(Strings.drawingRobotDrawHint)
+            showStatus(plannedPath.isEmpty ? Strings.drawingRobotTooShort : Strings.drawingRobotReady)
         }
-        lastPreview = 0
+        updateButtons()
     }
 
-    private func strokeFinished(_ stroke: [CGPoint]) {
-        shapePicker.selectedSegmentIndex = DrawingRobotFragment.freehandIndex
-        guard let path = DrawingMath.prepare(stroke), strokeLength(stroke) > 40 else {
-            canvas.clear()
-            showHint(Strings.drawingRobotTooShort)
-            return
-        }
-        canvas.setPath(path)
-        lastPreview = 0
-        showHint(String(format: Strings.drawingRobotLines, path.count - 1))
+    @objc private func speedChanged() {
+        UserDefaults.standard.set(speedPercent, forKey: DrawingRobotFragment.speedKey)
+        showSpeed()
     }
 
-    private func strokeLength(_ stroke: [CGPoint]) -> CGFloat {
-        zip(stroke, stroke.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+    private func showSpeed() {
+        speedLabel.text = "\(Int(speedPercent))%"
     }
 
-    @objc private func settingChanged() {
-        let defaults = UserDefaults.standard
-        defaults.set(sizeSlider.value.rounded(), forKey: DrawingRobotFragment.sizeKey)
-        defaults.set(powerSlider.value.rounded(), forKey: DrawingRobotFragment.powerKey)
-        updateSettingLabels()
-        lastPreview = 0
+    private var speedPercent: Float {
+        (speedSlider.value / DrawingRobotFragment.speedStep).rounded() * DrawingRobotFragment.speedStep
     }
 
-    private var drawingSize: Float { sizeSlider.value.rounded() / 100 }
-    private var power: Float { powerSlider.value.rounded() / 100 }
+    private var areaSize: Float { Float(areaMeters) }
 
     // MARK: - Driving
 
     @objc private func startPressed() {
-        guard !isRunning else {
+        guard !isRunning, !plannedPath.isEmpty else {
             return
         }
-        guard canvas.path.count >= 2 else {
-            showHint(Strings.drawingRobotDrawHint)
+        guard bluetooth.discoveredPeripheral?.state == .connected else {
+            showStatus(Strings.drawingRobotNotConnected)
             return
         }
-        guard let pose = pose, pose.tracking else {
-            showHint(Strings.drawingRobotWaitTracking)
+        guard let pose = pose, pose.tracking == .normal else {
+            showStatus(Strings.drawingRobotWaitTracking)
             return
         }
-        if bluetooth.discoveredPeripheral?.state != .connected {
-            showHint(Strings.drawingRobotNotConnected)
-            return
-        }
-        let forward = DrawingMath.floorForward(pose.orientation)
-        // The drawing starts right under the phone, where it is now.
-        let start = DrawingMath.floorPoint(camera: pose.position)
-        let waypoints = DrawingMath.floorWaypoints(unit: canvas.path, size: drawingSize, start: start, forward: forward)
-        controller = DrawingController(waypoints: waypoints)
-        runStart = (start, forward)
-        showPreview(waypoints)
+        // The drawing starts where the robot is now, with "up" on the screen straight ahead of it.
+        startPose = StartPose(position: pose.position, orientation: pose.orientation)
+        follower = PathFollower(waypoints: plannedPath, maxSpeed: speedPercent / 100)
 
         isRunning = true
         trackingLimitedSince = nil
-        lastControl = nil
-        lastLine = 0
-        lastPoseTime = Date.timeIntervalSinceReferenceDate
-        canvas.trail = []
-        canvas.completedLines = 0
-        setEditing(enabled: false)
-        safetyTimer = Timer.scheduledTimer(withTimeInterval: DrawingRobotFragment.safetyTick, repeats: true) { [weak self] _ in
-            self?.safetyTick()
-        }
+        canvas.clearTrail()
+        canvas.isLocked = true
+        // The phone would lock itself during a long drawing, and that stops the robot.
+        UIApplication.shared.isIdleTimerDisabled = true
+        updateButtons()
+        showStatus(Strings.drawingRobotDriving)
+        startWatchdog()
     }
 
     @objc private func stopPressed() {
+        finishRun(Strings.drawingRobotReady)
+    }
+
+    @objc private func appWillResignActive() {
+        finishRun(Strings.drawingRobotReady)
+    }
+
+    /// Does nothing when not driving.
+    private func finishRun(_ message: String) {
         guard isRunning else {
             return
         }
         stopDriving()
-        showHint(Strings.drawingRobotStopped)
+        showStatus(message)
     }
 
-    @objc private func appWillResignActive() {
-        if isRunning {
-            stopDriving()
+    /// If camera poses stop arriving, the robot is stopped instead of driving on with its last command.
+    private func startWatchdog() {
+        feedWatchdog()
+        let timer = DispatchSource.makeTimerSource(queue: watchdogQueue)
+        timer.schedule(deadline: .now() + DrawingRobotFragment.watchdogCheck, repeating: DrawingRobotFragment.watchdogCheck)
+        timer.setEventHandler { [weak self] in
+            guard let self = self, ProcessInfo.processInfo.systemUptime - self.lastPoseTime > DrawingRobotFragment.watchdogTimeout else {
+                return
+            }
+            // Again on every check, until the main thread has ended the run.
+            self.bluetooth.stopRobot()
+            DispatchQueue.main.async { [weak self] in
+                self?.finishRun(Strings.pointGoalWatchdog)
+            }
+        }
+        timer.resume()
+        watchdog = timer
+    }
+
+    private func feedWatchdog() {
+        let now = ProcessInfo.processInfo.systemUptime
+        watchdogQueue.async { [weak self] in
+            self?.lastPoseTime = now
         }
     }
 
-    private func setEditing(enabled: Bool) {
-        canvas.isLocked = !enabled
-        for control in [shapePicker, sizeSlider, powerSlider] as [UIControl] {
-            control.isEnabled = enabled
-        }
-        startButton.isHidden = !enabled
-        stopButton.isHidden = enabled
-    }
-
-    private func safetyTick() {
-        guard isRunning else {
-            return
-        }
-        if Date.timeIntervalSinceReferenceDate - lastPoseTime > DrawingRobotFragment.watchdogTimeout {
-            stopDriving()
-            showHint(Strings.pointGoalWatchdog)
-        }
-    }
-
-    /// Stops the motors first, then cleans up. Safe to call when not driving.
+    /// Stops the motors first, then cleans up.
     private func stopDriving() {
-        let wasRunning = isRunning
         isRunning = false
-        sendControl(left: 0, right: 0, force: true)
+        send(.stop)
         // A write without response is skipped while the Bluetooth buffer is full; this one is queued.
         bluetooth.stopRobot()
-        if wasRunning {
-            DispatchQueue.main.asyncAfter(deadline: .now() + DrawingRobotFragment.stopResendDelay) { [weak self] in
-                guard let self = self, !self.isRunning else {
-                    return
-                }
-                self.sendControl(left: 0, right: 0, force: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + DrawingRobotFragment.stopResendDelay) { [weak self] in
+            guard let self = self, !self.isRunning else {
+                return
             }
+            self.send(.stop)
         }
-        safetyTimer?.invalidate()
-        safetyTimer = nil
-        controller = nil
-        setEditing(enabled: true)
-        lastPreview = 0
+        watchdog?.cancel()
+        watchdog = nil
+        follower = nil
+        canvas.isLocked = false
+        UIApplication.shared.isIdleTimerDisabled = false
+        updateButtons()
     }
 
-    private func onPose(position: simd_float3, orientation: simd_quatf, tracking: Bool) {
+    private func onPose(position: simd_float3, orientation: simd_quatf, tracking: Tracking, time: TimeInterval) {
         pose = (position, orientation, tracking)
-        guard isRunning, var controller = controller, let start = runStart else {
-            updatePreviewIfNeeded()
+        guard isRunning, let startPose = startPose, time - lastUpdate >= DrawingRobotFragment.minUpdateInterval else {
             return
         }
-        let now = Date.timeIntervalSinceReferenceDate
-        guard tracking else {
-            // The position can't be trusted right now: hold still, and give up after a longer outage.
-            lastPoseTime = now
-            sendControl(left: 0, right: 0, force: false)
-            let since = trackingLimitedSince ?? now
+        lastUpdate = time
+        feedWatchdog()
+        switch tracking {
+        case .normal:
+            trackingLimitedSince = nil
+        case .limited:
+            let since = trackingLimitedSince ?? time
             trackingLimitedSince = since
-            if now - since > DrawingRobotFragment.trackingLimitedTimeout {
-                stopDriving()
-                showHint(Strings.pointGoalTrackingLost)
+            if time - since > DrawingRobotFragment.trackingLimitedTimeout {
+                finishRun(Strings.pointGoalTrackingLost)
+                return
             }
+        case .lost:
+            finishRun(Strings.pointGoalTrackingLost)
             return
         }
-        lastPoseTime = now
-        trackingLimitedSince = nil
 
-        let forward = DrawingMath.floorForward(orientation)
-        let point = DrawingMath.floorPoint(camera: position)
-        let unit = DrawingMath.unitPoint(floor: point, unitStart: canvas.path[0], size: drawingSize, start: start.point, forward: start.forward)
-        // Only add points that moved, so the trail stays short.
-        if canvas.trail.last.map({ hypot(unit.x - $0.x, unit.y - $0.y) >= 0.005 }) ?? true {
-            canvas.trail.append(unit)
+        let (robot, heading) = startPose.relative(position: position, orientation: orientation)
+        guard let control = follower?.update(position: robot, heading: heading), let status = follower?.status else {
+            return
         }
-
-        let command = controller.step(point: point, forward: forward)
-        self.controller = controller
-        if controller.currentLine != lastLine {
-            lastLine = controller.currentLine
-            canvas.completedLines = controller.currentLine - 1
-            showHint(String(format: Strings.drawingRobotProgress, controller.currentLine, controller.lineCount), sticky: true)
+        if let start = canvas.stroke.first {
+            let point = CGPoint(x: start.x + CGFloat(robot.x / areaSize), y: start.y - CGFloat(robot.y / areaSize))
+            canvas.setRobot(at: point, heading: CGFloat(heading))
         }
-        switch command {
+        switch status {
+        case .following:
+            send(control)
         case .finished:
-            canvas.completedLines = controller.lineCount
-            stopDriving()
-            showHint(Strings.drawingRobotDone)
-        case let .motors(left, right):
-            let scale = power * 255
-            sendControl(left: Int((max(-1, min(1, left)) * scale).rounded()), right: Int((max(-1, min(1, right)) * scale).rounded()), force: false)
+            finishRun(Strings.drawingRobotDone)
+        case .offCourse:
+            finishRun(Strings.drawingRobotOffCourse)
         }
     }
 
-    private func sendControl(left: Int, right: Int, force: Bool) {
-        let now = Date.timeIntervalSinceReferenceDate
-        if !force {
-            if let last = lastControl, last.left == left, last.right == right {
-                return
-            }
-            // Stops always go out; other changes at most every sendInterval.
-            if (left != 0 || right != 0), now - lastSend < DrawingRobotFragment.sendInterval {
-                return
-            }
-        }
-        lastControl = (left, right)
-        lastSend = now
+    /// Called for every update, even if nothing changed: a command can get lost over Bluetooth.
+    private func send(_ control: DriveControl) {
+        let (left, right) = control.motorCommand
         bluetooth.sendData(payload: "c\(left),\(right)\n")
         NotificationCenter.default.post(name: .updateSpeedLabel, object: "\(left),\(right)")
     }
 
-    // MARK: - AR preview of the drawing on the floor
+    // MARK: - ARKit (main thread)
 
-    private func updatePreviewIfNeeded() {
-        let now = Date.timeIntervalSinceReferenceDate
-        guard !isRunning, now - lastPreview > 0.2, let pose = pose, pose.tracking, canvas.path.count >= 2 else {
-            if canvas.path.count < 2 {
-                previewRoot.childNodes.forEach { $0.removeFromParentNode() }
-            }
-            return
-        }
-        lastPreview = now
-        let forward = DrawingMath.floorForward(pose.orientation)
-        let start = DrawingMath.floorPoint(camera: pose.position)
-        showPreview(DrawingMath.floorWaypoints(unit: canvas.path, size: drawingSize, start: start, forward: forward))
-    }
-
-    /// Draws the planned lines on the floor in the camera view.
-    private func showPreview(_ waypoints: [SIMD2<Float>]) {
-        previewRoot.childNodes.forEach { $0.removeFromParentNode() }
-        guard let first = waypoints.first, let pose = pose else {
-            return
-        }
-        let y = (floorY ?? pose.position.y - PointGoalMath.startingCameraHeight(robotInfo: bluetooth.robotInfo)) + 0.002
-        let material = SCNMaterial()
-        material.diffuse.contents = UIColor.systemYellow
-        material.lightingModel = .constant
-        for (a, b) in zip(waypoints, waypoints.dropFirst()) {
-            let d = b - a
-            let length = simd_length(d)
-            guard length > 0.001 else {
-                continue
-            }
-            let box = SCNBox(width: 0.012, height: 0.002, length: CGFloat(length), chamferRadius: 0)
-            box.firstMaterial = material
-            let node = SCNNode(geometry: box)
-            let mid = (a + b) / 2
-            node.simdPosition = simd_float3(mid.x, y, mid.y)
-            node.eulerAngles.y = atan2(d.x, d.y)
-            previewRoot.addChildNode(node)
-        }
-        let start = SCNSphere(radius: 0.015)
-        let startMaterial = SCNMaterial()
-        startMaterial.diffuse.contents = UIColor.systemGreen
-        startMaterial.lightingModel = .constant
-        start.firstMaterial = startMaterial
-        let startNode = SCNNode(geometry: start)
-        startNode.simdPosition = simd_float3(first.x, y, first.y)
-        previewRoot.addChildNode(startNode)
-    }
-
-    // MARK: - ARKit callbacks (render thread)
-
-    func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
-        guard let frame = sceneView.session.currentFrame else {
-            return
-        }
+    func session(_ session: ARSession, didUpdate frame: ARFrame) {
         let transform = frame.camera.transform
-        let position = simd_make_float3(transform.columns.3)
-        let orientation = simd_quatf(transform)
-        var tracking = false
-        if case .normal = frame.camera.trackingState {
-            tracking = true
+        let tracking: Tracking
+        switch frame.camera.trackingState {
+        case .normal:
+            tracking = .normal
+        case .limited(.excessiveMotion), .limited(.insufficientFeatures):
+            tracking = .limited
+        default:
+            tracking = .lost
         }
-        var floorPlanes: [(y: Float, area: Float)]?
-        if time - lastFloorCheck > 0.5 {
-            lastFloorCheck = time
-            floorPlanes = frame.anchors.compactMap { anchor in
-                guard let plane = anchor as? ARPlaneAnchor, plane.alignment == .horizontal else {
-                    return nil
-                }
-                let center = plane.transform * simd_float4(plane.center, 1)
-                return (center.y, plane.extent.x * plane.extent.z)
-            }
+        onPose(position: simd_make_float3(transform.columns.3), orientation: simd_quatf(transform), tracking: tracking, time: frame.timestamp)
+    }
+
+    func sessionWasInterrupted(_ session: ARSession) {
+        pose = nil
+        finishRun(Strings.pointGoalTrackingLost)
+    }
+
+    /// For example when the user hasn't allowed the camera.
+    func session(_ session: ARSession, didFailWithError error: Error) {
+        pose = nil
+        if isRunning {
+            stopDriving()
         }
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else {
-                return
-            }
-            if let planes = floorPlanes, let y = PointGoalMath.pickFloorY(planes: planes, cameraY: position.y, lockedFloorY: self.floorY) {
-                self.floorY = y
-            }
-            self.onPose(position: position, orientation: orientation, tracking: tracking)
-        }
+        showStatus(error.localizedDescription)
     }
 }

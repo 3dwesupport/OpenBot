@@ -286,23 +286,26 @@ struct Strings {
     static var pointGoalTrackingLost: String { L10n.string("pointGoalTrackingLost") }
     static var pointGoalModelFailure: String { L10n.string("pointGoalModelFailure") }
 
-    // Drawing Robot
+    // Draw & Drive
     static var drawingRobot: String { L10n.string("drawingRobot") }
     static var drawingRobotHint: String { L10n.string("drawingRobotHint") }
-    static var drawingRobotDrawHint: String { L10n.string("drawingRobotDrawHint") }
+    static var drawingRobotReady: String { L10n.string("drawingRobotReady") }
     static var drawingRobotTooShort: String { L10n.string("drawingRobotTooShort") }
-    /// Format string with one %d placeholder for the number of lines.
-    static var drawingRobotLines: String { L10n.string("drawingRobotLines") }
-    /// Format string with two %d placeholders: the current line and the number of lines.
-    static var drawingRobotProgress: String { L10n.string("drawingRobotProgress") }
-    static var drawingRobotDone: String { L10n.string("drawingRobotDone") }
-    static var drawingRobotStopped: String { L10n.string("drawingRobotStopped") }
-    static var drawingRobotWaitTracking: String { L10n.string("drawingRobotWaitTracking") }
     static var drawingRobotNotConnected: String { L10n.string("drawingRobotNotConnected") }
+    static var drawingRobotWaitTracking: String { L10n.string("drawingRobotWaitTracking") }
     static var drawingRobotNoAR: String { L10n.string("drawingRobotNoAR") }
-    /// Format strings with one %d placeholder (centimeters or percent).
+    static var drawingRobotDriving: String { L10n.string("drawingRobotDriving") }
+    static var drawingRobotDone: String { L10n.string("drawingRobotDone") }
+    static var drawingRobotOffCourse: String { L10n.string("drawingRobotOffCourse") }
+    static var drawingRobotStart: String { L10n.string("drawingRobotStart") }
+    static var drawingRobotBack: String { L10n.string("drawingRobotBack") }
+    static var drawingRobotUndo: String { L10n.string("drawingRobotUndo") }
+    static var drawingRobotRedo: String { L10n.string("drawingRobotRedo") }
+    static var drawingRobotClear: String { L10n.string("drawingRobotClear") }
+    static var drawingRobotPathSize: String { L10n.string("drawingRobotPathSize") }
+    /// Takes the size in meters.
     static var drawingRobotSize: String { L10n.string("drawingRobotSize") }
-    static var drawingRobotPower: String { L10n.string("drawingRobotPower") }
+    static var drawingRobotSpeed: String { L10n.string("drawingRobotSpeed") }
 
     // Model Management filter dropdown
     static var modelFilterAll: String { L10n.string("modelFilterAll") }

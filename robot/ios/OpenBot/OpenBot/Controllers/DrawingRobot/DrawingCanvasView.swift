@@ -1,28 +1,40 @@
 //
-// Drawing robot: the box the student draws in. It also shows the planned lines and the pen's real path.
+// Drawing robot: a square grid the user draws a single line on. It stands for a real floor area.
+// It also shows the robot and the path it really took.
 //
 
 import UIKit
 
 class DrawingCanvasView: UIView {
-    /// Called with the finished stroke, in this view's coordinates.
-    var onStrokeFinished: (([CGPoint]) -> Void)?
+    /// Called when the line was drawn, undone, redone or cleared.
+    var onDrawingChanged: (() -> Void)?
     /// While locked (the robot is drawing) touches are ignored.
-    var isLocked = false
-
-    /// The simplified drawing, in a unit box.
-    private(set) var path: [CGPoint] = []
-    /// Number of lines already drawn by the robot.
-    var completedLines = 0 {
-        didSet { setNeedsDisplay() }
-    }
-    /// The pen's measured path, in the same unit box.
-    var trail: [CGPoint] = [] {
-        didSet { setNeedsDisplay() }
+    var isLocked = false {
+        didSet {
+            currentStroke = []
+            setNeedsDisplay()
+        }
     }
 
-    private var stroke: [CGPoint] = []
-    private let margin: CGFloat = 14
+    /// The line in drawing order, as fractions of the grid with y pointing down. Empty until the user has drawn.
+    private(set) var stroke: [CGPoint] = []
+    private var undoStates: [[CGPoint]] = []
+    private var redoStates: [[CGPoint]] = []
+    private var currentStroke: [CGPoint] = []
+
+    /// Where the robot has been, as fractions of the grid.
+    private var trail: [CGPoint] = []
+    private var robot: (point: CGPoint, heading: CGFloat)?
+
+    private static let gridCells = 8
+    private static let cornerRadius: CGFloat = 12
+    private static let lineWidth: CGFloat = 4
+    private static let dotRadius: CGFloat = 7
+    private static let robotSize: CGFloat = 12
+    /// Shorter strokes, as fractions of the grid, are accidental touches.
+    private static let minStrokeLength: CGFloat = 0.03
+    /// The trail only gets points that moved this far, so it stays short.
+    private static let minTrailStep: CGFloat = 0.005
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -35,24 +47,80 @@ class DrawingCanvasView: UIView {
     }
 
     private func setup() {
-        backgroundColor = UIColor.white.withAlphaComponent(0.92)
-        layer.cornerRadius = 10
+        backgroundColor = .white
+        layer.cornerRadius = DrawingCanvasView.cornerRadius
+        layer.borderWidth = 2
+        layer.borderColor = Colors.drawingGrid.cgColor
         clipsToBounds = true
         isMultipleTouchEnabled = false
         contentMode = .redraw
         isAccessibilityElement = true
     }
 
-    func setPath(_ points: [CGPoint]) {
-        path = points
-        stroke = []
-        completedLines = 0
-        trail = []
-        setNeedsDisplay()
+    // MARK: - The line and its history
+
+    var canUndo: Bool { !undoStates.isEmpty }
+    var canRedo: Bool { !redoStates.isEmpty }
+
+    func undo() {
+        guard let previous = undoStates.popLast() else {
+            return
+        }
+        redoStates.append(stroke)
+        stroke = previous
+        changed()
+    }
+
+    func redo() {
+        guard let next = redoStates.popLast() else {
+            return
+        }
+        undoStates.append(stroke)
+        stroke = next
+        changed()
     }
 
     func clear() {
-        setPath([])
+        if !stroke.isEmpty {
+            replaceStroke([])
+        }
+    }
+
+    /// Replaces the line with a new one, unless that is only an accidental touch.
+    func finishStroke(_ points: [CGPoint]) {
+        let length = zip(points, points.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+        if length >= DrawingCanvasView.minStrokeLength {
+            replaceStroke(points)
+        }
+    }
+
+    private func replaceStroke(_ points: [CGPoint]) {
+        undoStates.append(stroke)
+        redoStates = []
+        stroke = points
+        changed()
+    }
+
+    private func changed() {
+        clearTrail()
+        onDrawingChanged?()
+    }
+
+    // MARK: - The robot
+
+    /// Shows where the robot is, and leaves a trail behind it. `heading` is in radians to the right of "up".
+    func setRobot(at point: CGPoint, heading: CGFloat) {
+        robot = (point, heading)
+        if trail.last.map({ hypot(point.x - $0.x, point.y - $0.y) >= DrawingCanvasView.minTrailStep }) ?? true {
+            trail.append(point)
+        }
+        setNeedsDisplay()
+    }
+
+    func clearTrail() {
+        trail = []
+        robot = nil
+        setNeedsDisplay()
     }
 
     // MARK: - Touches
@@ -61,102 +129,110 @@ class DrawingCanvasView: UIView {
         guard !isLocked, let touch = touches.first else {
             return
         }
-        path = []
-        trail = []
-        completedLines = 0
-        stroke = [touch.location(in: self)]
+        currentStroke = [toFraction(touch.location(in: self))]
         setNeedsDisplay()
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard !isLocked, !stroke.isEmpty, let touch = touches.first else {
+        guard !isLocked, !currentStroke.isEmpty, let touch = touches.first else {
             return
         }
         for t in event?.coalescedTouches(for: touch) ?? [touch] {
-            stroke.append(t.location(in: self))
+            currentStroke.append(toFraction(t.location(in: self)))
         }
         setNeedsDisplay()
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard !isLocked, !stroke.isEmpty else {
+        guard !isLocked, !currentStroke.isEmpty else {
             return
         }
-        let finished = stroke
-        stroke = []
-        onStrokeFinished?(finished)
+        let finished = currentStroke
+        currentStroke = []
+        finishStroke(finished)
         setNeedsDisplay()
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        stroke = []
+        currentStroke = []
         setNeedsDisplay()
     }
 
     // MARK: - Drawing
 
+    private func toFraction(_ p: CGPoint) -> CGPoint {
+        CGPoint(x: max(0, min(1, p.x / max(1, bounds.width))), y: max(0, min(1, p.y / max(1, bounds.height))))
+    }
+
     private func toView(_ p: CGPoint) -> CGPoint {
-        let side = min(bounds.width, bounds.height) - 2 * margin
-        return CGPoint(x: bounds.midX - side / 2 + p.x * side, y: bounds.midY - side / 2 + p.y * side)
+        CGPoint(x: p.x * bounds.width, y: p.y * bounds.height)
     }
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else {
             return
         }
-        // Light grid, so the drawing reads as "paper".
-        context.setStrokeColor(UIColor.black.withAlphaComponent(0.06).cgColor)
-        context.setLineWidth(1)
-        let step = bounds.width / 6
-        for i in 1..<6 {
-            context.move(to: CGPoint(x: CGFloat(i) * step, y: 0))
-            context.addLine(to: CGPoint(x: CGFloat(i) * step, y: bounds.height))
-            context.move(to: CGPoint(x: 0, y: CGFloat(i) * step))
-            context.addLine(to: CGPoint(x: bounds.width, y: CGFloat(i) * step))
+        drawGrid(in: context)
+        if !currentStroke.isEmpty {
+            strokeLine(currentStroke, color: Colors.drawingBlue, width: DrawingCanvasView.lineWidth, in: context)
+        } else if let start = stroke.first, let end = stroke.last {
+            strokeLine(stroke, color: Colors.drawingBlue, width: DrawingCanvasView.lineWidth, in: context)
+            dot(at: toView(end), color: Colors.drawingEnd, in: context)
+            dot(at: toView(start), color: Colors.drawingStart, in: context)
+            if robot == nil {
+                // The direction the robot has to face.
+                let radius = DrawingCanvasView.dotRadius
+                let start = toView(start)
+                arrow(at: CGPoint(x: start.x, y: start.y - 3 * radius), heading: 0, size: radius, color: Colors.drawingStart, in: context)
+            }
         }
-        context.strokePath()
-
-        if !stroke.isEmpty {
-            strokeLine(stroke, color: .darkGray, width: 3, in: context)
-            return
-        }
-        guard path.count >= 2 else {
-            return
-        }
-        let viewPath = path.map(toView)
-        strokeLine(viewPath, color: UIColor.darkGray.withAlphaComponent(0.45), width: 3, in: context)
-        if completedLines > 0 {
-            strokeLine(Array(viewPath.prefix(completedLines + 1)), color: .systemBlue, width: 3, in: context)
-        }
-        if trail.count >= 2 {
-            strokeLine(trail.map(toView), color: .systemRed, width: 2, in: context)
-        }
-        for p in viewPath {
-            dot(at: p, radius: 3.5, color: .systemBlue, in: context)
-        }
-        dot(at: viewPath[0], radius: 6, color: .systemGreen, in: context)
-        if let pen = trail.last {
-            dot(at: toView(pen), radius: 5, color: .systemRed, in: context)
+        if let robot = robot {
+            strokeLine(trail, color: Colors.drawingTrail, width: DrawingCanvasView.lineWidth / 2, in: context)
+            arrow(at: toView(robot.point), heading: robot.heading, size: DrawingCanvasView.robotSize, color: .systemOrange, in: context)
         }
     }
 
+    private func drawGrid(in context: CGContext) {
+        context.setStrokeColor(Colors.drawingGrid.cgColor)
+        context.setLineWidth(1)
+        for i in 1..<DrawingCanvasView.gridCells {
+            let fraction = CGFloat(i) / CGFloat(DrawingCanvasView.gridCells)
+            context.move(to: CGPoint(x: fraction * bounds.width, y: 0))
+            context.addLine(to: CGPoint(x: fraction * bounds.width, y: bounds.height))
+            context.move(to: CGPoint(x: 0, y: fraction * bounds.height))
+            context.addLine(to: CGPoint(x: bounds.width, y: fraction * bounds.height))
+        }
+        context.strokePath()
+    }
+
     private func strokeLine(_ points: [CGPoint], color: UIColor, width: CGFloat, in context: CGContext) {
-        guard let first = points.first else {
+        guard points.count >= 2 else {
             return
         }
         context.setStrokeColor(color.cgColor)
         context.setLineWidth(width)
         context.setLineCap(.round)
         context.setLineJoin(.round)
-        context.move(to: first)
-        for p in points.dropFirst() {
-            context.addLine(to: p)
-        }
+        context.addLines(between: points.map(toView))
         context.strokePath()
     }
 
-    private func dot(at p: CGPoint, radius: CGFloat, color: UIColor, in context: CGContext) {
+    private func dot(at p: CGPoint, color: UIColor, in context: CGContext) {
+        let radius = DrawingCanvasView.dotRadius
         context.setFillColor(color.cgColor)
         context.fillEllipse(in: CGRect(x: p.x - radius, y: p.y - radius, width: 2 * radius, height: 2 * radius))
+    }
+
+    private func arrow(at p: CGPoint, heading: CGFloat, size: CGFloat, color: UIColor, in context: CGContext) {
+        context.saveGState()
+        context.translateBy(x: p.x, y: p.y)
+        context.rotate(by: heading)
+        context.setFillColor(color.cgColor)
+        context.addLines(between: [
+            CGPoint(x: 0, y: -size), CGPoint(x: 0.7 * size, y: 0.8 * size),
+            CGPoint(x: 0, y: 0.4 * size), CGPoint(x: -0.7 * size, y: 0.8 * size),
+        ])
+        context.fillPath()
+        context.restoreGState()
     }
 }

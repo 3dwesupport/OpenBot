@@ -201,19 +201,24 @@
 "pointGoalModelFailure" = "Navigation policy could not be initialized.";
 
 /* Drawing Robot */
-"drawingRobot" = "Drawing Robot";
-"drawingRobotHint" = "Pick a shape or draw one line in the box. The drawing starts right under the phone's camera, with the top of the drawing straight ahead. Put the pen there and press Start.";
-"drawingRobotDrawHint" = "Draw one continuous line in the box.";
-"drawingRobotTooShort" = "That line is too short. Draw a bigger shape.";
-"drawingRobotLines" = "%d lines ready. Press Start to draw.";
-"drawingRobotProgress" = "Drawing line %d of %d";
-"drawingRobotDone" = "Drawing finished.";
-"drawingRobotStopped" = "Drawing stopped.";
-"drawingRobotWaitTracking" = "Tracking isn't ready yet. Move the robot a little and try again.";
-"drawingRobotNotConnected" = "Connect the robot over Bluetooth first.";
+"drawingRobot" = "Draw & Drive";
+"drawingRobotHint" = "Draw a path for your robot";
+"drawingRobotReady" = "Place the robot at the start of the line, facing up, then press Start.";
+"drawingRobotTooShort" = "That line is too short. Draw a longer line.";
+"drawingRobotNotConnected" = "Connect the robot first.";
+"drawingRobotWaitTracking" = "Not tracking yet. Move the phone slowly and try again.";
 "drawingRobotNoAR" = "This device doesn't support ARKit world tracking.";
-"drawingRobotSize" = "Size %d cm";
-"drawingRobotPower" = "Motor power %d%%";
+"drawingRobotDriving" = "Drawing the line. Press Stop to cancel.";
+"drawingRobotDone" = "Done. Press Start to draw it again, or draw a new line.";
+"drawingRobotOffCourse" = "The robot left the path and was stopped.";
+"drawingRobotStart" = "Start Robot";
+"drawingRobotBack" = "Back";
+"drawingRobotUndo" = "Undo";
+"drawingRobotRedo" = "Redo";
+"drawingRobotClear" = "Clear";
+"drawingRobotPathSize" = "Path Size";
+"drawingRobotSize" = "%1$d × %1$d m";
+"drawingRobotSpeed" = "Robot Speed";
 
 /* Model Management filter dropdown */
 "modelFilterAll" = "All";
