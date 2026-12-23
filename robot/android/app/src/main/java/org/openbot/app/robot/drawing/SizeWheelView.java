@@ -27,8 +27,13 @@ public class SizeWheelView extends View {
     void onSizeChanged();
   }
 
+  // Called for every step while the wheel turns.
+  public interface OnTurnedListener {
+    void onTurned();
+  }
+
   private static final int MIN_SIZE_M = 1;
-  private static final int MAX_SIZE_M = 3;
+  private static final int MAX_SIZE_M = 5;
 
   private static final float TEXT_SIZE_SP = 22f;
   private static final float STEP_RAD = (float) Math.toRadians(50);
@@ -57,6 +62,7 @@ public class SizeWheelView extends View {
 
   @Nullable private ValueAnimator snapAnimator;
   @Nullable private OnSizeChangedListener listener;
+  @Nullable private OnTurnedListener turnedListener;
 
   public SizeWheelView(Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
@@ -79,6 +85,10 @@ public class SizeWheelView extends View {
     this.listener = listener;
   }
 
+  public void setOnTurnedListener(@Nullable OnTurnedListener listener) {
+    turnedListener = listener;
+  }
+
   public int getSizeM() {
     return sizeM;
   }
@@ -86,8 +96,17 @@ public class SizeWheelView extends View {
   public void setSizeM(int newSizeM) {
     cancelSnap();
     select(clamp(newSizeM));
-    position = sizeM;
+    setPosition(sizeM);
+  }
+
+  public float getPosition() {
+    return position;
+  }
+
+  private void setPosition(float newPosition) {
+    position = newPosition;
     invalidate();
+    if (turnedListener != null) turnedListener.onTurned();
   }
 
   @Override
@@ -118,11 +137,7 @@ public class SizeWheelView extends View {
     snapAnimator = ValueAnimator.ofFloat(position, sizeM);
     snapAnimator.setDuration(SNAP_MS);
     snapAnimator.setInterpolator(new DecelerateInterpolator());
-    snapAnimator.addUpdateListener(
-        animator -> {
-          position = (float) animator.getAnimatedValue();
-          invalidate();
-        });
+    snapAnimator.addUpdateListener(animator -> setPosition((float) animator.getAnimatedValue()));
     snapAnimator.start();
   }
 
@@ -255,9 +270,8 @@ public class SizeWheelView extends View {
         getParent().requestDisallowInterceptTouchEvent(true);
       }
       float newPosition = position + distanceX / getSpacing();
-      position = Math.max(MIN_SIZE_M, Math.min(MAX_SIZE_M, newPosition));
+      setPosition(Math.max(MIN_SIZE_M, Math.min(MAX_SIZE_M, newPosition)));
       selectByUser(Math.round(position));
-      invalidate();
       return true;
     }
 
@@ -309,7 +323,10 @@ public class SizeWheelView extends View {
     }
     int newSize = clamp(sizeM + (isForward ? 1 : -1));
     if (newSize == sizeM) return false;
-    turnTo(newSize);
+    // Not animated, so the screen reader reads the new line length only once.
+    cancelSnap();
+    selectByUser(newSize);
+    setPosition(newSize);
     return true;
   }
 }

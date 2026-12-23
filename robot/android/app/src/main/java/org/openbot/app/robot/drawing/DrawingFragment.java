@@ -55,8 +55,6 @@ import timber.log.Timber;
 public class DrawingFragment extends ControlsFragment implements ArCoreListener {
 
   private static final String STATE_STROKE = "stroke";
-  private static final String STATE_SIZE = "size";
-  private static final String STATE_SPEED = "speed";
 
   // The slider goes from 40 to 75 % in steps of 5. Less doesn't move the robot, and more isn't
   // possible in the normal speed mode.
@@ -89,6 +87,8 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   private List<PathPoint> plannedPath = Collections.emptyList();
   // Where the robot faces at the start, in radians to the right of up on the drawing.
   private float startHeading = 0f;
+  // False while the status shows a message.
+  private boolean isLengthShown = false;
   private PathFollower pathFollower;
   private boolean isTracking = false;
   // When the position was lost during this run, or 0.
@@ -135,7 +135,9 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
 
     Bundle saved = savedInstanceState != null ? savedInstanceState : savedDrawing;
     if (saved != null) restoreDrawing(saved);
-    binding.sizes.setOnSizeChangedListener(this::planPath);
+    binding.sizes.setSizeM(preferencesManager.getDrawingSize());
+    binding.sizes.setOnSizeChangedListener(this::onSizeChanged);
+    binding.sizes.setOnTurnedListener(this::onSizeWheelTurned);
     binding.drawingView.setOnDrawingChangedListener(this::planPath);
     planPath();
   }
@@ -157,10 +159,13 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   }
 
   private void setupSpeedSlider() {
+    int savedSteps = preferencesManager.getDrawingSpeed() - MIN_SPEED_PERCENT;
+    binding.speed.setProgress(savedSteps / SPEED_STEP_PERCENT);
     binding.speed.setOnSeekBarChangeListener(
         new SeekBar.OnSeekBarChangeListener() {
           @Override
           public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+            preferencesManager.setDrawingSpeed(getSpeedPercent());
             showSpeed();
           }
 
@@ -212,9 +217,23 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     return isUsbSelected() ? vehicle.isUsbConnected() : vehicle.bleConnected();
   }
 
+  private void onSizeChanged() {
+    preferencesManager.setDrawingSize(binding.sizes.getSizeM());
+    planPath();
+  }
+
+  // The grid zooms and the length counts with the size wheel.
+  private void onSizeWheelTurned() {
+    // The wheel may still turn while the screen closes.
+    if (binding == null) return;
+    binding.drawingView.setGridSize(binding.sizes.getPosition());
+    if (isLengthShown) updateLineLength();
+  }
+
   private void planPath() {
     int areaSize = binding.sizes.getSizeM();
     binding.drawingView.setAreaSize(areaSize);
+    binding.drawingView.setGridSize(binding.sizes.getPosition());
     // The line is in fractions of the grid, so one unit is the whole area.
     List<PathPoint> stroke = binding.drawingView.getStroke();
     plannedPath = PathPlanner.plan(stroke, areaSize);
@@ -248,8 +267,6 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       coordinates[2 * i + 1] = stroke.get(i).y;
     }
     outState.putFloatArray(STATE_STROKE, coordinates);
-    outState.putInt(STATE_SIZE, binding.sizes.getSizeM());
-    outState.putInt(STATE_SPEED, binding.speed.getProgress());
   }
 
   private void restoreDrawing(Bundle saved) {
@@ -259,8 +276,6 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     for (int i = 0; i + 1 < coordinates.length; i += 2) {
       stroke.add(new PathPoint(coordinates[i], coordinates[i + 1]));
     }
-    binding.sizes.setSizeM(saved.getInt(STATE_SIZE, binding.sizes.getSizeM()));
-    binding.speed.setProgress(saved.getInt(STATE_SPEED, binding.speed.getProgress()));
     binding.drawingView.setStroke(stroke);
   }
 
@@ -435,12 +450,21 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       };
 
   private void showStatus(@StringRes int message) {
+    isLengthShown = false;
     binding.status.setContentDescription(null);
     binding.status.setText(message);
   }
 
   private void showLineLength() {
-    String length = getString(R.string.drawing_length, PathPlanner.drivingLength(plannedPath));
+    isLengthShown = true;
+    // Screen readers can't tell where the arrow points.
+    String line = getString(R.string.drawing_line, getLengthText(1f));
+    binding.status.setContentDescription(line + ". " + getString(R.string.drawing_ready));
+    updateLineLength();
+  }
+
+  private void updateLineLength() {
+    String length = getLengthText(binding.sizes.getPosition() / binding.sizes.getSizeM());
     String line = getString(R.string.drawing_line, length);
     SpannableString text = new SpannableString(line);
     int start = line.indexOf(length);
@@ -450,8 +474,10 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     text.setSpan(new RelativeSizeSpan(1.4f), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     text.setSpan(new ForegroundColorSpan(color), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     binding.status.setText(text);
-    // Screen readers can't tell where the arrow points.
-    binding.status.setContentDescription(line + ". " + getString(R.string.drawing_ready));
+  }
+
+  private String getLengthText(float scale) {
+    return getString(R.string.drawing_length, scale * PathPlanner.drivingLength(plannedPath));
   }
 
   private void showButtons() {

@@ -28,7 +28,7 @@ public class DrawingView extends View {
     void onDrawingChanged();
   }
 
-  private static final int GRID_CELLS = 4;
+  private static final float GRID_CELL_M = 0.5f;
   private static final float LINE_WIDTH_DP = 6f;
   private static final float GRID_LINE_WIDTH_DP = 1f;
   private static final int GRID_LINE_ALPHA = 90;
@@ -64,6 +64,8 @@ public class DrawingView extends View {
   @Nullable private List<PathPoint> currentStroke;
 
   private float areaSizeM = 1f;
+  // In between two sizes while the size wheel turns.
+  private float gridSizeM = 1f;
   private final List<PathPoint> trail = new ArrayList<>();
 
   private float robotHeading;
@@ -169,6 +171,12 @@ public class DrawingView extends View {
   public void setAreaSize(float areaSizeM) {
     this.areaSizeM = areaSizeM;
     clearTrail();
+  }
+
+  // Only for the grid lines, so the grid zooms while the size wheel turns.
+  public void setGridSize(float gridSizeM) {
+    this.gridSizeM = gridSizeM;
+    invalidate();
   }
 
   public void clearTrail() {
@@ -331,11 +339,22 @@ public class DrawingView extends View {
     canvas.restore();
   }
 
+  // As fractions of the grid. From the middle outwards, so the grid zooms around its middle.
+  static float[] getGridLines(float gridSizeM) {
+    float cell = GRID_CELL_M / gridSizeM;
+    // Without the lines right on the edges.
+    int count = (int) (0.5f / cell - 0.01f);
+    float[] lines = new float[2 * count + 1];
+    for (int i = 0; i < lines.length; i++) {
+      lines[i] = 0.5f + (i - count) * cell;
+    }
+    return lines;
+  }
+
   private void drawGridLines(Canvas canvas) {
-    float cellSize = gridBounds.width() / GRID_CELLS;
-    for (int i = 0; i <= GRID_CELLS; i++) {
-      float x = gridBounds.left + i * cellSize;
-      float y = gridBounds.top + i * cellSize;
+    for (float fraction : getGridLines(gridSizeM)) {
+      float x = gridBounds.left + fraction * gridBounds.width();
+      float y = gridBounds.top + fraction * gridBounds.height();
       canvas.drawLine(x, gridBounds.top, x, gridBounds.bottom, gridPaint);
       canvas.drawLine(gridBounds.left, y, gridBounds.right, y, gridPaint);
     }

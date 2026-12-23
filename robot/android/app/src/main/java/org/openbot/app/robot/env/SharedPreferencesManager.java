@@ -42,6 +42,12 @@ public class SharedPreferencesManager {
   private static final String SHEET_EXPANDED = "SHEET_EXPANDED";
   private static final String DELAY = "DELAY";
   private static final String PROJECTS_LIST = "PROJECTS_LIST";
+  // In meters.
+  private static final String DRAWING_SIZE = "DRAWING_SIZE";
+  private static final int DEFAULT_DRAWING_SIZE = 1;
+  // In percent.
+  private static final String DRAWING_SPEED = "DRAWING_SPEED";
+  private static final int DEFAULT_DRAWING_SPEED = 60;
 
   private final SharedPreferences preferences;
 
@@ -91,6 +97,22 @@ public class SharedPreferencesManager {
 
   public boolean getSheetExpanded() {
     return preferences.getBoolean(SHEET_EXPANDED, false);
+  }
+
+  public int getDrawingSize() {
+    return preferences.getInt(DRAWING_SIZE, DEFAULT_DRAWING_SIZE);
+  }
+
+  public void setDrawingSize(int sizeM) {
+    preferences.edit().putInt(DRAWING_SIZE, sizeM).apply();
+  }
+
+  public int getDrawingSpeed() {
+    return preferences.getInt(DRAWING_SPEED, DEFAULT_DRAWING_SPEED);
+  }
+
+  public void setDrawingSpeed(int percent) {
+    preferences.edit().putInt(DRAWING_SPEED, percent).apply();
   }
 
   public void setBaudrate(int baudRate) {
