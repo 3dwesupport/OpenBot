@@ -15,7 +15,33 @@ public final class PathPlanner {
   /** Anything shorter is a tap, not a drawing. */
   static final float MIN_PATH_LENGTH_M = 0.20f;
 
+  /** The start direction is taken from this much of the line, so a shaky start doesn't matter. */
+  static final float START_DIRECTION_M = 0.10f;
+
   private PathPlanner() {}
+
+  /**
+   * The direction the line starts in, which is where the robot has to face.
+   *
+   * @return radians to the right of screen up
+   */
+  static float startHeading(List<PathPoint> strokePx, float metersPerPixel) {
+    if (strokePx.size() < 2) return 0f;
+
+    PathPoint origin = strokePx.get(0);
+    PathPoint ahead = origin;
+    float remaining = START_DIRECTION_M / metersPerPixel;
+    for (int i = 1; i < strokePx.size() && remaining > 0f; i++) {
+      PathPoint next = strokePx.get(i);
+      float step = ahead.distanceTo(next);
+      if (step == 0f) continue;
+      // Fast strokes have few points, so stop in between them.
+      float t = Math.min(1f, remaining / step);
+      ahead = new PathPoint(ahead.x + t * (next.x - ahead.x), ahead.y + t * (next.y - ahead.y));
+      remaining -= step;
+    }
+    return (float) Math.atan2(ahead.x - origin.x, origin.y - ahead.y);
+  }
 
   /**
    * @param strokePx touch points in view pixels, in drawing order

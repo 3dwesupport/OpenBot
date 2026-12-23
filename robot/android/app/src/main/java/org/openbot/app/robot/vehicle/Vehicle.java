@@ -368,16 +368,15 @@ public class Vehicle {
     if (usbConnection == null) usbConnection = new UsbConnection(context, baudRate);
     usbConnected = usbConnection.startUsbConnection();
     if (usbConnected) {
-      if (heartbeatTimer == null) {
-        startHeartbeat();
-      }
+      startHeartbeat();
     }
   }
 
   public void disconnectUsb() {
     if (usbConnection != null) {
       stopBot();
-      stopHeartbeat();
+      // A robot on Bluetooth still needs it.
+      if (bluetoothManager == null || !bluetoothManager.isBleConnected()) stopHeartbeat();
       usbConnection.stopUsbConnection();
       usbConnection = null;
       usbConnected = false;
@@ -454,14 +453,14 @@ public class Vehicle {
   }
 
   /** While it runs, the robot stops by itself when the connection is lost. */
-  public void startHeartbeat() {
+  public synchronized void startHeartbeat() {
     if (heartbeatTimer != null) return;
     heartbeatTimer = new Timer();
     HeartBeatTask heartBeatTask = new HeartBeatTask();
     heartbeatTimer.schedule(heartBeatTask, 250, 250); // 250ms delay and 250ms intervals
   }
 
-  public void stopHeartbeat() {
+  public synchronized void stopHeartbeat() {
     if (heartbeatTimer != null) {
       heartbeatTimer.cancel();
       heartbeatTimer.purge();
@@ -511,7 +510,7 @@ public class Vehicle {
 
   public void initBle() {
     if (bluetoothManager != null) return;
-    bluetoothManager = new BluetoothManager(context);
+    bluetoothManager = new BluetoothManager(context, this::startHeartbeat);
   }
 
   private void sendStringToBle(String message) {

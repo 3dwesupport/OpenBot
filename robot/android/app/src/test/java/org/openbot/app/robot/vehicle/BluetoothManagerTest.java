@@ -48,11 +48,13 @@ public class BluetoothManagerTest {
   private BluetoothManager bluetoothManager;
   private FakeBleManager transport;
   private BleDevice device;
+  private int serialReadyCalls = 0;
 
   @Before
   public void setUp() {
     ReflectionHelpers.setStaticField(BleManager.class, "instance", null);
-    bluetoothManager = new BluetoothManager(RuntimeEnvironment.getApplication());
+    bluetoothManager =
+        new BluetoothManager(RuntimeEnvironment.getApplication(), () -> serialReadyCalls++);
     transport = Shadow.extract(BleManager.getInstance());
     device = createDevice("8C:94:DF:A1:CC:A6");
     device.connected = true;
@@ -80,11 +82,13 @@ public class BluetoothManagerTest {
     assertEquals(1, transport.mtuRequests);
     assertFalse(bluetoothManager.isSerialReady());
     bluetoothManager.mtuCallback.onMtuChanged(64, device);
+    assertEquals(0, serialReadyCalls);
     assertEquals(SERVICE_UUID, transport.notifyServiceUuid);
     assertEquals(TX_UUID, transport.notifyCharacteristicUuid);
 
     bluetoothManager.notifyCallback.onNotifySuccess(TX_UUID, device);
     assertTrue(bluetoothManager.isSerialReady());
+    assertEquals(1, serialReadyCalls);
     bluetoothManager.write("c0,0\n");
     assertEquals(1, transport.writes);
     assertEquals(SERVICE_UUID, transport.writeServiceUuid);

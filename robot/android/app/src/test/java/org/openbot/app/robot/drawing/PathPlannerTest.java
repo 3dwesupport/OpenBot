@@ -87,6 +87,41 @@ public class PathPlannerTest {
     }
   }
 
+  @Test
+  public void startHeading_isWhereTheLineStarts() {
+    assertEquals(0, startDegrees(straightLine(500, 500, 500, 100, 50)), 0.1);
+    assertEquals(90, startDegrees(straightLine(500, 500, 900, 500, 50)), 0.1);
+    assertEquals(-90, startDegrees(straightLine(500, 500, 100, 500, 50)), 0.1);
+    assertEquals(180, Math.abs(startDegrees(straightLine(500, 500, 500, 900, 50))), 0.1);
+  }
+
+  @Test
+  public void startHeading_ignoresTheRestOfTheLine() {
+    // Only two points for the first part, like in a fast stroke.
+    List<PathPoint> stroke =
+        points(new PathPoint(100, 600), new PathPoint(400, 600), new PathPoint(400, 100));
+
+    assertEquals(90, startDegrees(stroke), 0.1);
+  }
+
+  @Test
+  public void startHeading_ignoresAShakyStart() {
+    List<PathPoint> stroke = points(new PathPoint(500, 800), new PathPoint(510, 800));
+    stroke.addAll(straightLine(510, 800, 510, 300, 50));
+
+    assertEquals(0, startDegrees(stroke), 10);
+  }
+
+  @Test
+  public void startHeading_withoutALine_isUp() {
+    assertEquals(0, startDegrees(points()), 0);
+    assertEquals(0, startDegrees(points(new PathPoint(100, 100))), 0);
+  }
+
+  private static double startDegrees(List<PathPoint> stroke) {
+    return Math.toDegrees(PathPlanner.startHeading(stroke, METERS_PER_PIXEL));
+  }
+
   private static List<PathPoint> points(PathPoint... points) {
     List<PathPoint> list = new ArrayList<>();
     for (PathPoint point : points) list.add(point);

@@ -35,6 +35,7 @@ import org.openbot.app.robot.pointGoalNavigation.ImageFrame;
 import org.openbot.app.robot.pointGoalNavigation.NavigationPoses;
 import org.openbot.app.robot.pointGoalNavigation.PermissionDialogFragment;
 import org.openbot.app.robot.utils.Constants;
+import org.openbot.app.robot.utils.Enums;
 import org.openbot.app.robot.utils.PermissionUtils;
 import org.openbot.app.robot.vehicle.Control;
 import org.openbot.app.robot.vehicle.Vehicle;
@@ -56,12 +57,15 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   private static final int SPEED_STEP_PERCENT = 5;
 
   private static final float FULL_MOTOR_COMMAND = 255f;
+  private static final int SPEED_MULTIPLIER = Enums.SpeedMode.NORMAL.getValue();
 
   // ARCore calls back every frame (~33 ms); this long without one means the app is stuck.
   private static final long WATCHDOG_TIMEOUT_MS = 700;
   private static final long WATCHDOG_CHECK_MS = 200;
   // Driving on frames that waited this long in the main-thread queue would be late anyway.
   private static final long MAX_FRAME_AGE_MS = 100;
+  // The robot waits this long for the camera to find its position again.
+  private static final long MAX_TRACKING_LOSS_MS = 2000;
   // Resend the stop once in case the first command got lost over Bluetooth.
   private static final long STOP_RESEND_MS = 100;
 
@@ -76,8 +80,14 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   @Nullable private Bundle savedDrawing;
 
   private List<PathPoint> plannedPath = Collections.emptyList();
+  // Where the robot faces at the start, in radians to the right of up on the drawing.
+  private float startHeading = 0f;
   private PathFollower pathFollower;
   private boolean isTracking = false;
+  // When the position was lost during this run, or 0.
+  private long trackingLostMs = 0;
+  // The speed mode chosen on another screen, to go back to after the run.
+  @Nullable private Integer savedSpeedMultiplier;
   // Frames captured before this may still carry the previous run's start pose.
   private long runStartedNs;
   // Read by the watchdog thread.
@@ -115,14 +125,10 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     setupStopButton();
     setupConnectionIcons();
     setupSpeedSlider();
-    binding.size1.setText(getString(R.string.drawing_size, 1));
-    binding.size2.setText(getString(R.string.drawing_size, 2));
-    binding.size3.setText(getString(R.string.drawing_size, 3));
 
     Bundle saved = savedInstanceState != null ? savedInstanceState : savedDrawing;
-    binding.sizes.check(saved == null ? R.id.size1 : saved.getInt(STATE_SIZE, R.id.size1));
     if (saved != null) restoreDrawing(saved);
-    binding.sizes.setOnCheckedChangeListener((group, checkedId) -> planPath());
+    binding.sizes.setOnSizeChangedListener(this::planPath);
     binding.drawingView.setOnDrawingChangedListener(this::planPath);
     planPath();
   }
@@ -199,18 +205,13 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     return isUsbSelected() ? vehicle.isUsbConnected() : vehicle.bleConnected();
   }
 
-  private int getAreaSizeM() {
-    int checkedId = binding.sizes.getCheckedRadioButtonId();
-    if (checkedId == R.id.size3) return 3;
-    return checkedId == R.id.size2 ? 2 : 1;
-  }
-
   private void planPath() {
-    int areaSize = getAreaSizeM();
+    int areaSize = binding.sizes.getSizeM();
     binding.drawingView.setAreaSize(areaSize);
-    binding.sizeLabel.setText(getString(R.string.drawing_size, areaSize));
     // The line is in fractions of the grid, so one unit is the whole area.
-    plannedPath = PathPlanner.plan(binding.drawingView.getStroke(), areaSize);
+    List<PathPoint> stroke = binding.drawingView.getStroke();
+    plannedPath = PathPlanner.plan(stroke, areaSize);
+    startHeading = PathPlanner.startHeading(stroke, areaSize);
     if (!binding.drawingView.hasStroke()) {
       showStatus(R.string.drawing_hint);
     } else {
@@ -238,7 +239,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       coordinates[2 * i + 1] = stroke.get(i).y;
     }
     outState.putFloatArray(STATE_STROKE, coordinates);
-    outState.putInt(STATE_SIZE, binding.sizes.getCheckedRadioButtonId());
+    outState.putInt(STATE_SIZE, binding.sizes.getSizeM());
     outState.putInt(STATE_SPEED, binding.speed.getProgress());
   }
 
@@ -249,6 +250,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     for (int i = 0; i + 1 < coordinates.length; i += 2) {
       stroke.add(new PathPoint(coordinates[i], coordinates[i + 1]));
     }
+    binding.sizes.setSizeM(saved.getInt(STATE_SIZE, binding.sizes.getSizeM()));
     binding.speed.setProgress(saved.getInt(STATE_SPEED, binding.speed.getProgress()));
     binding.drawingView.setStroke(stroke);
   }
@@ -270,9 +272,10 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     runStartedNs = SystemClock.elapsedRealtimeNanos();
     binding.drawingView.clearTrail();
     binding.drawingView.setDrawingEnabled(false);
-    // Only USB starts it by itself. It has to stay on afterwards, because the robot keeps expecting
-    // it.
-    vehicle.startHeartbeat();
+    trackingLostMs = 0;
+    // The slow mode of another screen would leave too little power to turn.
+    savedSpeedMultiplier = vehicle.getSpeedMultiplier();
+    vehicle.setSpeedMultiplier(SPEED_MULTIPLIER);
     lastUpdateMs = SystemClock.elapsedRealtime();
     isRunning = true;
     showStatus(R.string.drawing_driving);
@@ -303,6 +306,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
             if (!isRunning) stoppedVehicle.stopBot();
           },
           STOP_RESEND_MS);
+      restoreSpeedMode();
     }
     watchdogHandler.removeCallbacks(watchdog);
     arCore.detachAnchors();
@@ -310,6 +314,12 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       binding.drawingView.setDrawingEnabled(true);
       showButtons();
     }
+  }
+
+  private void restoreSpeedMode() {
+    if (savedSpeedMultiplier == null) return;
+    vehicle.setSpeedMultiplier(savedSpeedMultiplier);
+    savedSpeedMultiplier = null;
   }
 
   @Override
@@ -330,19 +340,20 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     Pose startPose = navigationPoses.getReferencePose();
     Pose currentPose = navigationPoses.getCurrentPose();
     if (startPose == null || currentPose == null) return;
+    if (trackingLostMs != 0) {
+      trackingLostMs = 0;
+      pathFollower.resume();
+    }
     driveAlongPath(startPose, currentPose);
   }
 
   private void driveAlongPath(Pose startPose, Pose currentPose) {
-    // ARCore looks along -z with x to the right; the path frame is x right, y forward.
-    Pose poseInStartFrame = startPose.inverse().compose(currentPose);
-    float[] forward = poseInStartFrame.rotateVector(new float[] {0f, 0f, -1f});
-    float x = poseInStartFrame.tx();
-    float y = -poseInStartFrame.tz();
-    float heading = (float) Math.atan2(forward[0], -forward[2]);
+    StartFrame startFrame = new StartFrame(startPose, startHeading);
+    PathPoint position = startFrame.positionOf(currentPose);
+    float heading = startFrame.headingOf(currentPose);
 
-    Control control = pathFollower.update(x, y, heading);
-    binding.drawingView.setRobot(x, y, heading);
+    Control control = pathFollower.update(position.x, position.y, heading);
+    binding.drawingView.setRobot(position.x, position.y, heading);
     switch (pathFollower.getStatus()) {
       case FOLLOWING:
         vehicle.setControl(scaleToSpeedMode(control));
@@ -354,12 +365,15 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       case OFF_COURSE:
         finishRun(R.string.drawing_off_course);
         break;
+      case STUCK:
+        finishRun(R.string.drawing_stuck);
+        break;
     }
   }
 
   /** The vehicle multiplies controls by its speed mode (128 to 255); undo that. */
   private Control scaleToSpeedMode(Control control) {
-    float scale = FULL_MOTOR_COMMAND / vehicle.getSpeedMultiplier();
+    float scale = FULL_MOTOR_COMMAND / SPEED_MULTIPLIER;
     return new Control(control.getLeft() * scale, control.getRight() * scale);
   }
 
@@ -367,7 +381,17 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   public void onArCoreTrackingFailure(long timestamp, TrackingFailureReason reason) {
     isTracking = false;
     lastUpdateMs = SystemClock.elapsedRealtime();
-    if (isRunning) finishRun(R.string.tracking_lost);
+    if (!isRunning) return;
+
+    // Without a position the robot must not drive, but a fast turn often loses it only briefly.
+    vehicle.stopBot();
+    if (trackingLostMs == 0) trackingLostMs = lastUpdateMs;
+    boolean canRecover =
+        reason != TrackingFailureReason.CAMERA_UNAVAILABLE
+            && reason != TrackingFailureReason.BAD_STATE;
+    if (!canRecover || lastUpdateMs - trackingLostMs > MAX_TRACKING_LOSS_MS) {
+      finishRun(R.string.tracking_lost);
+    }
   }
 
   @Override
@@ -409,9 +433,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     binding.undo.setEnabled(!isRunning && binding.drawingView.canUndo());
     binding.redo.setEnabled(!isRunning && binding.drawingView.canRedo());
     binding.clear.setEnabled(!isRunning && binding.drawingView.hasStroke());
-    for (int i = 0; i < binding.sizes.getChildCount(); i++) {
-      binding.sizes.getChildAt(i).setEnabled(!isRunning);
-    }
+    binding.sizes.setEnabled(!isRunning);
     binding.speed.setEnabled(!isRunning);
     binding.start.setEnabled(!plannedPath.isEmpty());
     show(binding.start, !isRunning);
@@ -447,6 +469,8 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
 
     // Leaving the screen must never leave the robot driving.
     if (isRunning) stop();
+    // The watchdog may have ended the run already.
+    restoreSpeedMode();
     isTracking = false;
     arCore.pause();
   }

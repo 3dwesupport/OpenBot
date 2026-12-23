@@ -113,20 +113,21 @@
     <string name="drawing_title">Draw &amp; Drive</string>
     <string name="drawing_start">Start Robot</string>
     <string name="drawing_speed">Robot Speed</string>
-    <string name="drawing_path_size">Path Size</string>
+    <string name="drawing_grid_size">Grid Size</string>
     <string name="drawing_speed_percent" translatable="false">%1$d%%</string>
     <string name="drawing_back">Back</string>
     <string name="drawing_undo">Undo</string>
     <string name="drawing_redo">Redo</string>
     <string name="drawing_size">%1$d × %1$d m</string>
     <string name="drawing_hint">Draw a path for your robot</string>
-    <string name="drawing_ready">Place the robot at the start of the line, facing up, then press Start.</string>
+    <string name="drawing_ready">Place the robot at the start of the line, facing along the green arrow, then press Start.</string>
     <string name="drawing_too_short">That line is too short. Draw a longer line.</string>
     <string name="drawing_not_connected">Connect the robot first.</string>
     <string name="drawing_not_tracking">Not tracking yet. Move the phone slowly and try again.</string>
     <string name="drawing_driving">Drawing the line. Press Stop to cancel.</string>
     <string name="drawing_finished">Done. Press Start to draw it again, or draw a new line.</string>
     <string name="drawing_off_course">The robot left the path and was stopped.</string>
+    <string name="drawing_stuck">The robot is stuck and was stopped.</string>
     <string name="drawing_clear">Clear</string>
     <string name="no_initial_ar_core_pose">No initial AR Core pose.</string>
     <string name="ar_core_session_paused">AR Core session paused.</string>

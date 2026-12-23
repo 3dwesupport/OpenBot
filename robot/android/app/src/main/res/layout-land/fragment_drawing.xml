@@ -10,14 +10,13 @@
   android:padding="12dp"
   tools:context=".drawing.DrawingFragment">
 
-  <!-- The camera keeps running under the grid, because it tells where the robot is. -->
+  <!-- The live camera image, which also tells where the robot is, with the grid over it. -->
   <androidx.constraintlayout.widget.ConstraintLayout
     android:layout_width="0dp"
     android:layout_height="match_parent"
     android:layout_weight="1">
 
     <FrameLayout
-      android:id="@+id/canvas"
       android:layout_width="0dp"
       android:layout_height="0dp"
       app:layout_constraintBottom_toBottomOf="parent"
@@ -25,8 +24,7 @@
       app:layout_constraintEnd_toEndOf="parent"
       app:layout_constraintStart_toStartOf="parent"
       app:layout_constraintTop_toTopOf="parent"
-      app:layout_constraintVertical_bias="0"
-      app:layout_constraintVertical_chainStyle="packed">
+      app:layout_constraintVertical_bias="0">
 
       <android.opengl.GLSurfaceView
         android:id="@+id/surfaceView"
@@ -108,7 +106,6 @@
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:layout_marginTop="2dp"
-          android:layout_marginBottom="0dp"
           android:accessibilityLiveRegion="polite"
           android:gravity="center"
           android:maxLines="3"
@@ -117,7 +114,6 @@
           tools:text="@string/drawing_hint" />
 
         <LinearLayout
-          android:id="@+id/tools"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:layout_marginTop="10dp"
@@ -205,71 +201,21 @@
           android:layout_marginTop="8dp"
           android:background="@color/drawing_grid" />
 
-        <LinearLayout
+        <TextView
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:layout_marginTop="10dp"
-          android:orientation="horizontal">
+          android:text="@string/drawing_grid_size"
+          android:textColor="@color/black_text"
+          android:textSize="16sp"
+          android:textStyle="bold" />
 
-          <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/drawing_path_size"
-            android:textColor="@color/black_text"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-          <TextView
-            android:id="@+id/sizeLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/colorPrimaryDark"
-            android:textSize="15sp"
-            tools:text="1 × 1 m" />
-        </LinearLayout>
-
-        <RadioGroup
+        <org.openbot.app.robot.drawing.SizeWheelView
           android:id="@+id/sizes"
-          android:layout_width="match_parent"
-          android:layout_height="44dp"
-          android:layout_marginTop="6dp"
-          android:background="@drawable/drawing_segments_bg"
-          android:orientation="horizontal">
-
-          <RadioButton
-            android:id="@+id/size1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@drawable/drawing_option_bg"
-            android:button="@null"
-            android:gravity="center"
-            android:textColor="@color/drawing_option_text"
-            android:textSize="15sp" />
-
-          <RadioButton
-            android:id="@+id/size2"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@drawable/drawing_option_bg"
-            android:button="@null"
-            android:gravity="center"
-            android:textColor="@color/drawing_option_text"
-            android:textSize="15sp" />
-
-          <RadioButton
-            android:id="@+id/size3"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@drawable/drawing_option_bg"
-            android:button="@null"
-            android:gravity="center"
-            android:textColor="@color/drawing_option_text"
-            android:textSize="15sp" />
-        </RadioGroup>
+          android:layout_width="180dp"
+          android:layout_height="60dp"
+          android:layout_gravity="center_horizontal"
+          android:layout_marginTop="2dp" />
 
         <LinearLayout
           android:layout_width="match_parent"

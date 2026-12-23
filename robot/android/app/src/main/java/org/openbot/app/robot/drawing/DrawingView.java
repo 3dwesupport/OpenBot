@@ -18,8 +18,8 @@ import java.util.List;
 import org.openbot.app.robot.R;
 
 /**
- * A square grid the user draws a single line on. It stands for a real floor area. The view covers
- * the camera image, which has to keep running to track the robot.
+ * A square grid the user draws a single line on. It stands for a real floor area. The view is
+ * see-through, with the live camera image behind it.
  *
  * <p>The line is kept as fractions of the grid, so it survives a change of the view's size.
  */
@@ -33,14 +33,18 @@ public class DrawingView extends View {
   private static final float CORNER_RADIUS_DP = 12f;
   private static final float LINE_WIDTH_DP = 4f;
   private static final float GRID_LINE_WIDTH_DP = 1f;
+  private static final int GRID_LINE_ALPHA = 140;
+  // White around the line and the dots, to see them on any camera image.
+  private static final float OUTLINE_DP = 2f;
   private static final float START_RADIUS_DP = 7f;
   private static final float ROBOT_SIZE_DP = 12f;
   // Shorter strokes, as fractions of the grid, are accidental touches.
   private static final float MIN_STROKE_LENGTH = 0.03f;
 
   private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Paint cornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint startPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -69,20 +73,27 @@ public class DrawingView extends View {
     super(context, attrs);
 
     density = getResources().getDisplayMetrics().density;
-    // Cuts off the grid lines outside of the round corners.
-    cornerPaint.setColor(ContextCompat.getColor(context, android.R.color.white));
+    // Covers the corners of the square camera image.
+    whitePaint.setColor(ContextCompat.getColor(context, android.R.color.white));
 
     gridPaint.setStyle(Paint.Style.STROKE);
     gridPaint.setStrokeWidth(GRID_LINE_WIDTH_DP * density);
-    gridPaint.setColor(ContextCompat.getColor(context, R.color.drawing_grid));
-    borderPaint.set(gridPaint);
+    gridPaint.setColor(ContextCompat.getColor(context, android.R.color.white));
+    gridPaint.setAlpha(GRID_LINE_ALPHA);
+
+    borderPaint.setStyle(Paint.Style.STROKE);
     borderPaint.setStrokeWidth(2 * GRID_LINE_WIDTH_DP * density);
+    borderPaint.setColor(ContextCompat.getColor(context, R.color.drawing_grid));
 
     linePaint.setStyle(Paint.Style.STROKE);
     linePaint.setStrokeWidth(LINE_WIDTH_DP * density);
     linePaint.setStrokeCap(Paint.Cap.ROUND);
     linePaint.setStrokeJoin(Paint.Join.ROUND);
     linePaint.setColor(ContextCompat.getColor(context, R.color.drawing_blue));
+
+    outlinePaint.set(linePaint);
+    outlinePaint.setStrokeWidth((LINE_WIDTH_DP + 2 * OUTLINE_DP) * density);
+    outlinePaint.setColor(ContextCompat.getColor(context, android.R.color.white));
 
     trailPaint.set(linePaint);
     trailPaint.setStrokeWidth(LINE_WIDTH_DP * density / 2);
@@ -172,8 +183,8 @@ public class DrawingView extends View {
    * Shows where the robot is, and leaves a trail behind it.
    *
    * @param x meters to the right of the line's start
-   * @param y meters forward of the line's start
-   * @param heading radians to the right of forward
+   * @param y meters up from the line's start
+   * @param heading radians to the right of up
    */
   public void setRobot(float x, float y, float heading) {
     if (stroke.isEmpty()) return;
@@ -258,15 +269,14 @@ public class DrawingView extends View {
 
   @Override
   protected void onDraw(Canvas canvas) {
-    canvas.drawColor(cornerPaint.getColor());
     drawGridLines(canvas);
-    canvas.drawPath(corners, cornerPaint);
+    canvas.drawPath(corners, whitePaint);
     float radius = CORNER_RADIUS_DP * density;
     canvas.drawRoundRect(gridBounds, radius, radius, borderPaint);
     if (currentStroke != null) {
-      canvas.drawPath(toScreen(currentStroke), linePaint);
+      drawLine(canvas, currentStroke);
     } else if (hasStroke()) {
-      canvas.drawPath(toScreen(stroke), linePaint);
+      drawLine(canvas, stroke);
       drawEnd(canvas);
       drawStart(canvas);
     }
@@ -283,9 +293,21 @@ public class DrawingView extends View {
     }
   }
 
+  private void drawLine(Canvas canvas, List<PathPoint> points) {
+    Path path = toScreen(points);
+    canvas.drawPath(path, outlinePaint);
+    canvas.drawPath(path, linePaint);
+  }
+
+  private void drawDot(Canvas canvas, float x, float y, Paint paint) {
+    float radius = START_RADIUS_DP * density;
+    canvas.drawCircle(x, y, radius + OUTLINE_DP * density, whitePaint);
+    canvas.drawCircle(x, y, radius, paint);
+  }
+
   private void drawEnd(Canvas canvas) {
     PathPoint end = stroke.get(stroke.size() - 1);
-    canvas.drawCircle(screenX(end), screenY(end), START_RADIUS_DP * density, endPaint);
+    drawDot(canvas, screenX(end), screenY(end), endPaint);
   }
 
   /** A dot with an arrow for the direction the robot has to face. */
@@ -293,8 +315,14 @@ public class DrawingView extends View {
     float radius = START_RADIUS_DP * density;
     float x = screenX(stroke.get(0));
     float y = screenY(stroke.get(0));
-    canvas.drawCircle(x, y, radius, startPaint);
-    if (trail.isEmpty()) drawArrow(canvas, x, y - 3 * radius, 0f, radius, startPaint);
+    drawDot(canvas, x, y, startPaint);
+    if (!trail.isEmpty()) return;
+    float heading = PathPlanner.startHeading(stroke, areaSizeM);
+    float arrowX = x + 3 * radius * (float) Math.sin(heading);
+    float arrowY = y - 3 * radius * (float) Math.cos(heading);
+    // The arrow is on top of the line, so it needs an outline too.
+    drawArrow(canvas, arrowX, arrowY, heading, 1.6f * radius, whitePaint);
+    drawArrow(canvas, arrowX, arrowY, heading, radius, startPaint);
   }
 
   private void drawArrow(Canvas canvas, float x, float y, float heading, float size, Paint paint) {

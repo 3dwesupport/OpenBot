@@ -42,10 +42,13 @@ public class BluetoothManager {
   public String readValue;
   private final LocalBroadcastManager localBroadcastManager;
   private boolean notifyEnabled;
+  private final Runnable onSerialReady;
   UUID[] uuidArray = new UUID[] {UUID.fromString(SERVICE_UUID)};
 
-  public BluetoothManager(Context context) {
+  /** @param onSerialReady runs each time a robot is connected and can receive messages */
+  public BluetoothManager(Context context, Runnable onSerialReady) {
     this.context = context;
+    this.onSerialReady = onSerialReady;
     initBleManager();
     localBroadcastManager = LocalBroadcastManager.getInstance(this.context);
   }
@@ -249,7 +252,10 @@ public class BluetoothManager {
           if (!notifySuccessUuids.contains(notifySuccessUuid)) {
             notifySuccessUuids.add(notifySuccessUuid);
           }
-          if (TX_UUID.equalsIgnoreCase(notifySuccessUuid)) notifyEnabled = true;
+          if (TX_UUID.equalsIgnoreCase(notifySuccessUuid)) {
+            notifyEnabled = true;
+            onSerialReady.run();
+          }
         }
 
         @Override

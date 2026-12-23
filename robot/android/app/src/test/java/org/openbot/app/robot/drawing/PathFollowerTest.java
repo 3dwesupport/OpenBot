@@ -11,11 +11,13 @@ import org.openbot.app.robot.vehicle.Control;
 
 public class PathFollowerTest {
 
+  private static final float MAX_SPEED = 0.6f;
+
   private static final float METERS_PER_PIXEL = 0.002f;
 
   @Test(expected = IllegalArgumentException.class)
   public void noWaypoints_isRejected() {
-    new PathFollower(Arrays.<PathPoint>asList());
+    new PathFollower(Arrays.<PathPoint>asList(), MAX_SPEED);
   }
 
   @Test
@@ -99,12 +101,89 @@ public class PathFollowerTest {
     float firstPush = Math.abs(follower.update(0f, 0f, 0f).getLeft());
 
     float lastPush = 0f;
-    for (int update = 0; update < 100; update++) {
+    for (int update = 0; update < 60; update++) {
       lastPush = Math.abs(follower.update(0f, 0f, 0f).getLeft());
     }
 
     assertTrue("should push harder when nothing moves", lastPush > firstPush + 0.2f);
     assertTrue(lastPush <= 1f);
+  }
+
+  @Test
+  public void neverMoving_isStuck() {
+    PathFollower follower = followerFor(new PathPoint(0f, 1f));
+
+    Control control = updateInPlace(follower, 150);
+
+    assertEquals(PathFollower.Status.STUCK, follower.getStatus());
+    assertEquals(0f, control.getLeft(), 0f);
+    assertEquals(0f, control.getRight(), 0f);
+  }
+
+  @Test
+  public void spinningAroundWithoutProgress_isStuck() {
+    PathFollower follower = followerFor(new PathPoint(0f, 1f));
+
+    for (int update = 0; update < 310; update++) {
+      follower.update(0f, 0f, 0.1f * update);
+    }
+
+    assertEquals(PathFollower.Status.STUCK, follower.getStatus());
+  }
+
+  @Test
+  public void pausing_doesNotCountAsStuck() {
+    PathFollower follower = followerFor(new PathPoint(0f, 1f));
+
+    for (int pause = 0; pause < 5; pause++) {
+      updateInPlace(follower, 50);
+      follower.resume();
+    }
+
+    assertEquals(PathFollower.Status.FOLLOWING, follower.getStatus());
+  }
+
+  @Test
+  public void hardTurn_doesNotMakeDrivingFaster() {
+    PathFollower follower = new PathFollower(Arrays.asList(new PathPoint(0f, -1f)), 0.4f);
+    float turnPush = Math.abs(updateInPlace(follower, 60).getLeft());
+
+    Control driving = follower.update(0f, 0f, (float) Math.PI);
+
+    assertTrue(turnPush > 0.6f);
+    assertEquals(0.4f, driving.getLeft(), 1e-3f);
+  }
+
+  @Test
+  public void farFromTheLine_isOffCourse() {
+    PathFollower follower = followerFor(new PathPoint(0f, 3f));
+    follower.update(0f, 0f, 0f);
+
+    // Still getting closer to the end, but 35 cm beside the line.
+    follower.update(0.35f, 1.5f, 0f);
+
+    assertEquals(PathFollower.Status.OFF_COURSE, follower.getStatus());
+  }
+
+  @Test
+  public void facingAlongTheLine_drivesStraightOff() {
+    PathPoint[] ends = {
+      new PathPoint(0f, 1f), new PathPoint(1f, 0f), new PathPoint(-1f, 0f), new PathPoint(0f, -1f)
+    };
+    for (PathPoint end : ends) {
+      Control control = followerFor(end).update(0f, 0f, (float) Math.atan2(end.x, end.y));
+
+      assertTrue(control.getLeft() > 0f);
+      assertEquals(control.getLeft(), control.getRight(), 1e-3f);
+    }
+  }
+
+  private static Control updateInPlace(PathFollower follower, int updates) {
+    Control control = null;
+    for (int update = 0; update < updates; update++) {
+      control = follower.update(0f, 0f, 0f);
+    }
+    return control;
   }
 
   @Test
@@ -185,7 +264,7 @@ public class PathFollowerTest {
 
   /** Plans the stroke, drives it with a robot whose motors need a push, and checks the result. */
   private static void assertDrawn(List<PathPoint> stroke) {
-    assertDrawn(stroke, PathFollower.DEFAULT_MAX_SPEED);
+    assertDrawn(stroke, MAX_SPEED);
   }
 
   private static void assertDrawn(List<PathPoint> stroke, float maxSpeed) {
@@ -231,7 +310,7 @@ public class PathFollowerTest {
   }
 
   private static PathFollower followerFor(PathPoint... waypoints) {
-    return new PathFollower(Arrays.asList(waypoints));
+    return new PathFollower(Arrays.asList(waypoints), MAX_SPEED);
   }
 
   /** A straight-edged stroke through the given pixel coordinates, as a finger would draw it. */
