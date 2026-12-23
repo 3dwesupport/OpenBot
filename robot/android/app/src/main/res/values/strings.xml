@@ -111,16 +111,18 @@
     <string name="point_goal_arcore_failure">ARCore failure. Make sure that your device is compatible and the ARCore SDK is installed.</string>
     <string name="point_goal_model_failure">Navigation policy could not be initialized.</string>
     <string name="drawing_title">Draw &amp; Drive</string>
-    <string name="drawing_start">Start Robot</string>
-    <string name="drawing_speed">Robot Speed</string>
-    <string name="drawing_grid_size">Grid Size</string>
+    <string name="drawing_start">Start</string>
+    <string name="drawing_speed">Speed</string>
+    <string name="drawing_floor_size">Floor size</string>
     <string name="drawing_speed_percent" translatable="false">%1$d%%</string>
     <string name="drawing_back">Back</string>
     <string name="drawing_undo">Undo</string>
     <string name="drawing_redo">Redo</string>
     <string name="drawing_size">%1$d × %1$d m</string>
     <string name="drawing_hint">Draw a path for your robot</string>
-    <string name="drawing_ready">Place the robot at the start of the line, facing along the green arrow, then press Start.</string>
+    <string name="drawing_ready">Place the robot at the start of the line, facing along the blue arrow, then press Start.</string>
+    <string name="drawing_length">%1$.1f m</string>
+    <string name="drawing_line">%1$s line</string>
     <string name="drawing_too_short">That line is too short. Draw a longer line.</string>
     <string name="drawing_not_connected">Connect the robot first.</string>
     <string name="drawing_not_tracking">Not tracking yet. Move the phone slowly and try again.</string>

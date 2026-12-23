@@ -20,10 +20,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import org.openbot.app.robot.R;
 
-/**
- * A ring lying on its side, seen a bit from above, to choose the size of the floor area. Android's
- * own wheels only turn vertically.
- */
+// A wheel that turns sideways, to choose the floor size.
 public class SizeWheelView extends View {
 
   public interface OnSizeChangedListener {
@@ -36,9 +33,7 @@ public class SizeWheelView extends View {
   private static final float TEXT_SIZE_SP = 22f;
   private static final float STEP_RAD = (float) Math.toRadians(50);
   private static final int MARKS_PER_STEP = 10;
-  // A fraction of the view's width.
   private static final float WHEEL_RADIUS = 0.5f;
-  /** How much lower the front of the ring is than its sides. */
   private static final float CURVE_DP = 4f;
 
   private static final float MARK_LENGTH_DP = 6f;
@@ -57,7 +52,7 @@ public class SizeWheelView extends View {
   private final GestureDetector gestureDetector;
 
   private int sizeM = MIN_SIZE_M;
-  /** The size in the middle of the wheel, in between two sizes while it turns. */
+  // In between two sizes while the wheel turns.
   private float position = MIN_SIZE_M;
 
   @Nullable private ValueAnimator snapAnimator;
@@ -88,7 +83,6 @@ public class SizeWheelView extends View {
     return sizeM;
   }
 
-  /** Shows this size at once, without turning the wheel. */
   public void setSizeM(int newSizeM) {
     cancelSnap();
     select(clamp(newSizeM));
@@ -117,7 +111,6 @@ public class SizeWheelView extends View {
     select(newSizeM);
   }
 
-  /** The size counts at once, the wheel follows. */
   private void turnTo(int newSizeM) {
     cancelSnap();
     selectByUser(newSizeM);
@@ -146,7 +139,6 @@ public class SizeWheelView extends View {
     return getResources().getString(R.string.drawing_size, size);
   }
 
-  /** Distance between the middle one and its neighbour. */
   private float getSpacing() {
     return WHEEL_RADIUS * getWidth() * (float) Math.sin(STEP_RAD);
   }
@@ -191,7 +183,6 @@ public class SizeWheelView extends View {
     return getWidth() / 2f + WHEEL_RADIUS * getWidth() * (float) Math.sin(angle);
   }
 
-  /** The upper edge of the ring. The front of the ring is lower than its sides. */
   private float getTop(float facing) {
     return POINTER_DP * density + CURVE_DP * density * facing;
   }
@@ -200,7 +191,6 @@ public class SizeWheelView extends View {
     return getHeight() - (CURVE_DP + LINE_WIDTH_DP) * density + CURVE_DP * density * facing;
   }
 
-  /** Marks all around both edges, which show how the ring turns. */
   private void drawMarks(Canvas canvas, float alpha) {
     float markRad = STEP_RAD / MARKS_PER_STEP;
     float turnedRad = position * STEP_RAD;
@@ -231,7 +221,6 @@ public class SizeWheelView extends View {
       textPaint.setAlpha(Math.round(255 * alpha * facing * facing));
       canvas.save();
       canvas.translate(getX(angle), (getTop(facing) + getBottom(facing)) / 2);
-      // Text that turns away gets narrower, and smaller as it is further away.
       float scale = 0.3f + 0.7f * facing;
       canvas.scale(facing * scale, scale);
       canvas.drawText(getText(size), 0f, baseline, textPaint);
@@ -261,7 +250,7 @@ public class SizeWheelView extends View {
 
     @Override
     public boolean onScroll(MotionEvent down, MotionEvent event, float distanceX, float distanceY) {
-      // In landscape the wheel is inside of a scrolling panel.
+      // In landscape the wheel is inside a scrolling panel.
       if (Math.abs(distanceX) > Math.abs(distanceY)) {
         getParent().requestDisallowInterceptTouchEvent(true);
       }
@@ -275,7 +264,6 @@ public class SizeWheelView extends View {
     @Override
     public boolean onFling(MotionEvent down, MotionEvent event, float velocityX, float velocityY) {
       if (Math.abs(velocityX) <= Math.abs(velocityY)) return false;
-      // On to the next one in this direction.
       turnTo(clamp((int) (velocityX < 0 ? Math.ceil(position) : Math.floor(position))));
       return true;
     }
@@ -291,10 +279,10 @@ public class SizeWheelView extends View {
 
   private void updateDescription() {
     setContentDescription(
-        getResources().getString(R.string.drawing_grid_size) + ", " + getText(sizeM));
+        getResources().getString(R.string.drawing_floor_size) + ", " + getText(sizeM));
   }
 
-  // Screen readers change the size with the same gesture as on a slider.
+  // Lets screen readers change the size.
   @Override
   public CharSequence getAccessibilityClassName() {
     return SeekBar.class.getName();

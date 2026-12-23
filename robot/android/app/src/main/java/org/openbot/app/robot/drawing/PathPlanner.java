@@ -110,6 +110,12 @@ public final class PathPlanner {
     return point.distanceTo(new PathPoint(start.x + t * dx, start.y + t * dy));
   }
 
+  // In meters, from the start through all the waypoints.
+  static float drivingLength(List<PathPoint> waypoints) {
+    if (waypoints.isEmpty()) return 0f;
+    return new PathPoint(0f, 0f).distanceTo(waypoints.get(0)) + length(waypoints);
+  }
+
   private static float length(List<PathPoint> points) {
     float length = 0f;
     for (int i = 1; i < points.size(); i++) {

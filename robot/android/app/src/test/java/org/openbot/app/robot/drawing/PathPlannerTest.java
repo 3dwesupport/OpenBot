@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import org.junit.Test;
 
@@ -136,5 +138,12 @@ public class PathPlannerTest {
       line.add(new PathPoint(fromX + t * (toX - fromX), fromY + t * (toY - fromY)));
     }
     return line;
+  }
+
+  @Test
+  public void drivingLength_countsFromTheStart() {
+    List<PathPoint> waypoints = Arrays.asList(new PathPoint(0f, 1f), new PathPoint(2f, 1f));
+    assertEquals(3f, PathPlanner.drivingLength(waypoints), 0.001f);
+    assertEquals(0f, PathPlanner.drivingLength(Collections.emptyList()), 0.001f);
   }
 }

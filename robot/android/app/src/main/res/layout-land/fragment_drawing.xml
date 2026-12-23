@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<org.openbot.app.robot.drawing.DrawingLayout xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
@@ -7,41 +7,31 @@
   android:background="@android:color/white"
   android:baselineAligned="false"
   android:orientation="horizontal"
-  android:padding="12dp"
+  android:paddingStart="12dp"
+  android:paddingTop="12dp"
+  android:paddingEnd="0dp"
+  android:paddingBottom="12dp"
   tools:context=".drawing.DrawingFragment">
 
-  <!-- The live camera image, which also tells where the robot is, with the grid over it. -->
-  <androidx.constraintlayout.widget.ConstraintLayout
+  <FrameLayout
+    android:id="@+id/canvas"
     android:layout_width="0dp"
-    android:layout_height="match_parent"
-    android:layout_weight="1">
+    android:layout_height="0dp">
 
-    <FrameLayout
-      android:layout_width="0dp"
-      android:layout_height="0dp"
-      app:layout_constraintBottom_toBottomOf="parent"
-      app:layout_constraintDimensionRatio="1:1"
-      app:layout_constraintEnd_toEndOf="parent"
-      app:layout_constraintStart_toStartOf="parent"
-      app:layout_constraintTop_toTopOf="parent"
-      app:layout_constraintVertical_bias="0">
+    <android.opengl.GLSurfaceView
+      android:id="@+id/surfaceView"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent" />
 
-      <android.opengl.GLSurfaceView
-        android:id="@+id/surfaceView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-      <org.openbot.app.robot.drawing.DrawingView
-        android:id="@+id/drawingView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-    </FrameLayout>
-  </androidx.constraintlayout.widget.ConstraintLayout>
+    <org.openbot.app.robot.drawing.DrawingView
+      android:id="@+id/drawingView"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent" />
+  </FrameLayout>
 
   <LinearLayout
     android:layout_width="0dp"
     android:layout_height="match_parent"
-    android:layout_marginStart="16dp"
     android:layout_weight="1"
     android:orientation="vertical">
 
@@ -55,37 +45,40 @@
       <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="vertical">
 
-        <FrameLayout
+        <LinearLayout
           android:layout_width="match_parent"
-          android:layout_height="44dp">
+          android:layout_height="56dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal"
+          android:paddingStart="8dp"
+          android:paddingEnd="20dp">
 
           <ImageButton
             android:id="@+id/back"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/drawing_circle_bg"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/drawing_back"
-            android:src="@drawable/ic_back_chevron"
+            android:src="@drawable/ic_back_arrow"
             app:tint="@color/black_text" />
 
           <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="@string/drawing_title"
             android:textColor="@color/black_text"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textSize="22sp" />
 
-          <!-- The same icons as on the other driving screens. -->
           <CheckBox
             android:id="@+id/usbToggle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="end|center_vertical"
             android:button="@drawable/usb_toggle"
             android:contentDescription="@string/usb"
             android:visibility="gone" />
@@ -94,211 +87,177 @@
             android:id="@+id/bleToggle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="end|center_vertical"
             android:button="@drawable/ble_toggle"
             android:contentDescription="@string/bluetooth"
             android:visibility="gone"
             tools:visibility="visible" />
-        </FrameLayout>
-
-        <TextView
-          android:id="@+id/status"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="2dp"
-          android:accessibilityLiveRegion="polite"
-          android:gravity="center"
-          android:maxLines="3"
-          android:textColor="@color/colorPrimaryDark"
-          android:textSize="14sp"
-          tools:text="@string/drawing_hint" />
+        </LinearLayout>
 
         <LinearLayout
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
-          android:layout_marginTop="10dp"
-          android:orientation="horizontal">
+          android:gravity="center_vertical"
+          android:minHeight="64dp"
+          android:orientation="horizontal"
+          android:paddingStart="20dp"
+          android:paddingEnd="8dp">
 
-          <LinearLayout
+          <TextView
+            android:id="@+id/status"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
+            android:accessibilityLiveRegion="polite"
+            android:maxLines="4"
+            android:textColor="@color/colorPrimaryDark"
+            android:textSize="13sp"
+            tools:text="@string/drawing_hint" />
 
-            <ImageButton
-              android:id="@+id/undo"
-              android:layout_width="44dp"
-              android:layout_height="44dp"
-              android:background="@drawable/drawing_circle_bg"
-              android:contentDescription="@string/drawing_undo"
-              android:src="@drawable/ic_undo"
-              app:tint="@color/drawing_tool_tint" />
+          <ImageButton
+            android:id="@+id/undo"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/drawing_undo"
+            android:src="@drawable/ic_undo"
+            app:tint="@color/drawing_tool_tint" />
 
-            <TextView
-              android:layout_width="wrap_content"
-              android:layout_height="wrap_content"
-              android:importantForAccessibility="no"
-              android:text="@string/drawing_undo"
-              android:textColor="@color/colorPrimaryDark"
-              android:textSize="12sp" />
-          </LinearLayout>
+          <ImageButton
+            android:id="@+id/redo"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/drawing_redo"
+            android:src="@drawable/ic_redo"
+            app:tint="@color/drawing_tool_tint" />
 
-          <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <ImageButton
-              android:id="@+id/redo"
-              android:layout_width="44dp"
-              android:layout_height="44dp"
-              android:background="@drawable/drawing_circle_bg"
-              android:contentDescription="@string/drawing_redo"
-              android:src="@drawable/ic_redo"
-              app:tint="@color/drawing_tool_tint" />
-
-            <TextView
-              android:layout_width="wrap_content"
-              android:layout_height="wrap_content"
-              android:importantForAccessibility="no"
-              android:text="@string/drawing_redo"
-              android:textColor="@color/colorPrimaryDark"
-              android:textSize="12sp" />
-          </LinearLayout>
-
-          <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <ImageButton
-              android:id="@+id/clear"
-              android:layout_width="44dp"
-              android:layout_height="44dp"
-              android:background="@drawable/drawing_circle_bg"
-              android:contentDescription="@string/drawing_clear"
-              android:src="@drawable/ic_delete_24"
-              app:tint="@color/drawing_tool_tint" />
-
-            <TextView
-              android:layout_width="wrap_content"
-              android:layout_height="wrap_content"
-              android:importantForAccessibility="no"
-              android:text="@string/drawing_clear"
-              android:textColor="@color/colorPrimaryDark"
-              android:textSize="12sp" />
-          </LinearLayout>
+          <ImageButton
+            android:id="@+id/clear"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/drawing_clear"
+            android:src="@drawable/ic_trash"
+            app:tint="@color/drawing_tool_tint" />
         </LinearLayout>
 
         <View
           android:layout_width="match_parent"
           android:layout_height="1dp"
-          android:layout_marginTop="8dp"
           android:background="@color/drawing_grid" />
 
-        <TextView
+        <Space
           android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:layout_marginTop="10dp"
-          android:text="@string/drawing_grid_size"
-          android:textColor="@color/black_text"
-          android:textSize="16sp"
-          android:textStyle="bold" />
-
-        <org.openbot.app.robot.drawing.SizeWheelView
-          android:id="@+id/sizes"
-          android:layout_width="180dp"
-          android:layout_height="60dp"
-          android:layout_gravity="center_horizontal"
-          android:layout_marginTop="2dp" />
+          android:layout_height="8dp"
+          android:layout_weight="1" />
 
         <LinearLayout
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
-          android:layout_marginTop="12dp"
-          android:orientation="horizontal">
+          android:gravity="center_vertical"
+          android:orientation="horizontal"
+          android:paddingStart="20dp"
+          android:paddingEnd="36dp">
 
           <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:paddingTop="10dp"
+            android:text="@string/drawing_floor_size"
+            android:textColor="@color/black_text"
+            android:textSize="17sp" />
+
+          <org.openbot.app.robot.drawing.SizeWheelView
+            android:id="@+id/sizes"
+            android:layout_width="160dp"
+            android:layout_height="53dp" />
+        </LinearLayout>
+
+        <Space
+          android:layout_width="match_parent"
+          android:layout_height="8dp"
+          android:layout_weight="1" />
+
+        <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:gravity="center_vertical"
+          android:orientation="horizontal"
+          android:paddingStart="20dp"
+          android:paddingEnd="20dp">
+
+          <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:text="@string/drawing_speed"
             android:textColor="@color/black_text"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textSize="17sp" />
+
+          <!-- From 40 to 75 %. -->
+          <SeekBar
+            android:id="@+id/speed"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/drawing_speed"
+            android:max="7"
+            android:progress="4"
+            android:progressTint="@color/drawing_blue"
+            android:thumbTint="@color/drawing_blue" />
 
           <TextView
             android:id="@+id/speedLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/colorPrimaryDark"
-            android:textSize="15sp"
+            android:textColor="@color/black_text"
+            android:textSize="17sp"
             tools:text="60%" />
         </LinearLayout>
 
-        <!-- From 40 to 75 %. -->
-        <SeekBar
-          android:id="@+id/speed"
+        <Space
           android:layout_width="match_parent"
-          android:layout_height="32dp"
-          android:contentDescription="@string/drawing_speed"
-          android:max="7"
-          android:progress="4"
-          android:progressTint="@color/drawing_blue"
-          android:thumbTint="@color/drawing_blue" />
+          android:layout_height="8dp"
+          android:layout_weight="1" />
       </LinearLayout>
     </ScrollView>
 
-    <!-- Outside of the scrolling part, so Stop is always in reach. -->
-    <LinearLayout
+    <!-- Not in the scrolling part, so Stop is always in reach. -->
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/start"
       android:layout_width="match_parent"
-      android:layout_height="52dp"
-      android:layout_marginTop="8dp"
-      android:orientation="horizontal">
+      android:layout_height="56dp"
+      android:layout_marginStart="20dp"
+      android:layout_marginEnd="20dp"
+      android:insetTop="0dp"
+      android:insetBottom="0dp"
+      android:letterSpacing="0"
+      android:text="@string/drawing_start"
+      android:textAllCaps="false"
+      android:textColor="@color/white_text"
+      android:textSize="18sp"
+      app:backgroundTint="@color/drawing_start_bg"
+      app:cornerRadius="28dp" />
 
-      <com.google.android.material.button.MaterialButton
-        android:id="@+id/start"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        android:text="@string/drawing_start"
-        android:letterSpacing="0"
-        android:textAllCaps="false"
-        android:textColor="@color/white_text"
-        android:textSize="18sp"
-        app:backgroundTint="@color/drawing_start_bg"
-        app:cornerRadius="26dp"
-        app:icon="@drawable/ic_play_arrow"
-        app:iconGravity="textStart"
-        app:iconPadding="8dp"
-        app:iconTint="@color/white_text" />
-
-      <com.google.android.material.button.MaterialButton
-        android:id="@+id/stop"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        android:text="@string/stop"
-        android:letterSpacing="0"
-        android:textAllCaps="false"
-        android:textColor="@color/white_text"
-        android:textSize="18sp"
-        android:visibility="gone"
-        app:backgroundTint="@android:color/holo_red_dark"
-        app:cornerRadius="26dp"
-        app:icon="@drawable/ic_stop"
-        app:iconGravity="textStart"
-        app:iconPadding="8dp"
-        app:iconTint="@color/white_text" />
-    </LinearLayout>
+    <com.google.android.material.button.MaterialButton
+      android:id="@+id/stop"
+      android:layout_width="match_parent"
+      android:layout_height="56dp"
+      android:layout_marginStart="20dp"
+      android:layout_marginEnd="20dp"
+      android:insetTop="0dp"
+      android:insetBottom="0dp"
+      android:letterSpacing="0"
+      android:text="@string/stop"
+      android:textAllCaps="false"
+      android:textColor="@color/white_text"
+      android:textSize="18sp"
+      android:visibility="gone"
+      app:backgroundTint="@android:color/holo_red_dark"
+      app:cornerRadius="28dp" />
   </LinearLayout>
-</LinearLayout>
+</org.openbot.app.robot.drawing.DrawingLayout>

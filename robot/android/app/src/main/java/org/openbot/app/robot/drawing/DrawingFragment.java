@@ -1,11 +1,17 @@
 package org.openbot.app.robot.drawing;
 
 import android.annotation.SuppressLint;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -17,6 +23,7 @@ import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.core.content.ContextCompat;
 import androidx.navigation.Navigation;
 import com.google.ar.core.Pose;
 import com.google.ar.core.TrackingFailureReason;
@@ -214,8 +221,10 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     startHeading = PathPlanner.startHeading(stroke, areaSize);
     if (!binding.drawingView.hasStroke()) {
       showStatus(R.string.drawing_hint);
+    } else if (plannedPath.isEmpty()) {
+      showStatus(R.string.drawing_too_short);
     } else {
-      showStatus(plannedPath.isEmpty() ? R.string.drawing_too_short : R.string.drawing_ready);
+      showLineLength();
     }
     showButtons();
   }
@@ -287,7 +296,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     if (!isRunning) return;
     Timber.d("drawing: stopped by user");
     stop();
-    showStatus(R.string.drawing_ready);
+    showLineLength();
   }
 
   private void finishRun(@StringRes int message) {
@@ -426,7 +435,23 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       };
 
   private void showStatus(@StringRes int message) {
+    binding.status.setContentDescription(null);
     binding.status.setText(message);
+  }
+
+  private void showLineLength() {
+    String length = getString(R.string.drawing_length, PathPlanner.drivingLength(plannedPath));
+    String line = getString(R.string.drawing_line, length);
+    SpannableString text = new SpannableString(line);
+    int start = line.indexOf(length);
+    int end = start + length.length();
+    int color = ContextCompat.getColor(requireContext(), R.color.black_text);
+    text.setSpan(new StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    text.setSpan(new RelativeSizeSpan(1.4f), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    text.setSpan(new ForegroundColorSpan(color), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    binding.status.setText(text);
+    // Screen readers can't tell where the arrow points.
+    binding.status.setContentDescription(line + ". " + getString(R.string.drawing_ready));
   }
 
   private void showButtons() {
