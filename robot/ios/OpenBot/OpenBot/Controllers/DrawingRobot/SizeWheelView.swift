@@ -230,7 +230,7 @@ class SizeWheelView: UIView, UIGestureRecognizerDelegate {
             let facing = cos(angle)
             let length = SizeWheelView.markLength * (i % SizeWheelView.marksPerStep == 0 ? 1.6 : 1)
             let x = x(at: angle), top = top(facing: facing), bottom = bottom(facing: facing)
-            context.setStrokeColor(Colors.drawingText.withAlphaComponent(alpha * (0.1 + 0.5 * facing)).cgColor)
+            context.setStrokeColor(UIColor.label.withAlphaComponent(alpha * (0.1 + 0.5 * facing)).cgColor)
             context.move(to: CGPoint(x: x, y: top))
             context.addLine(to: CGPoint(x: x, y: top + length))
             context.move(to: CGPoint(x: x, y: bottom - length))
@@ -249,7 +249,7 @@ class SizeWheelView: UIView, UIGestureRecognizerDelegate {
                 continue
             }
             let facing = cos(angle)
-            let color = SizeWheelView.blend(Colors.drawingBlue, Colors.drawingText, min(1, 2 * abs(distance)))
+            let color = SizeWheelView.blend(Colors.drawingBlue, .label, min(1, 2 * abs(distance)))
             let text = NSAttributedString(string: SizeWheelView.text(size), attributes: [
                 .font: font, .foregroundColor: color.withAlphaComponent(alpha * facing * facing),
             ])

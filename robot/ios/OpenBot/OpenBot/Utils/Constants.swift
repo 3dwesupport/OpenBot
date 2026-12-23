@@ -70,8 +70,6 @@ struct Colors {
     static let pointGoalColor = UIColor(red: 52.0 / 255.0, green: 181.0 / 255.0, blue: 183.0 / 255.0, alpha: 1.00)
     static let drawingRobotColor = UIColor(red: 220.0 / 255.0, green: 20.0 / 255.0, blue: 60.0 / 255.0, alpha: 1.00)
     static let drawingBlue = UIColor(red: 26.0 / 255.0, green: 102.0 / 255.0, blue: 1.0, alpha: 1.00)
-    static let drawingGrid = UIColor(red: 227.0 / 255.0, green: 230.0 / 255.0, blue: 238.0 / 255.0, alpha: 1.00)
-    static let drawingText = UIColor(red: 64.0 / 255.0, green: 64.0 / 255.0, blue: 65.0 / 255.0, alpha: 1.00)
     static let modelColor = UIColor(red: 183.0 / 255.0, green: 138.0 / 255.0, blue: 164.0 / 255.0, alpha: 1.00)
 }
 

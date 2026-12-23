@@ -83,12 +83,9 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
 
     // MARK: - Life cycle
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
-
     override func viewDidLoad() {
         super.viewDidLoad()
-        overrideUserInterfaceStyle = .light
-        view.backgroundColor = .white
+        view.backgroundColor = .systemBackground
         session.delegate = self
         setupViews()
         let center = NotificationCenter.default
@@ -144,8 +141,8 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
 
     private func setupViews() {
         canvas.accessibilityLabel = Strings.drawingRobot
-        cameraView.backgroundColor = Colors.drawingText
-        cameraBox.backgroundColor = Colors.drawingText
+        cameraView.backgroundColor = Colors.lightBlack
+        cameraBox.backgroundColor = Colors.lightBlack
         cameraBox.clipsToBounds = true
         setupHeader()
         setupTools()
@@ -153,7 +150,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         setupStartStop()
 
         let divider = UIView()
-        divider.backgroundColor = Colors.drawingGrid
+        divider.backgroundColor = .systemGray5
         divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
         controls.axis = .vertical
         let gaps = [UIView(), UIView(), UIView()]
@@ -167,7 +164,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         let title = UILabel()
         title.text = Strings.drawingRobot
         title.font = .systemFont(ofSize: 22)
-        title.textColor = Colors.lightBlack
+        title.textColor = .label
         title.adjustsFontSizeToFitWidth = true
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         bluetoothButton.accessibilityLabel = Strings.bluetooth
@@ -195,7 +192,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         statusLabel.minimumScaleFactor = 0.7
         // A long message must not make the grid smaller in landscape.
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        statusLabel.textColor = Colors.drawingText
+        statusLabel.textColor = .label
         statusLabel.font = .systemFont(ofSize: 13)
         configure(icon: undoButton, symbol: "arrow.uturn.backward", label: Strings.drawingRobotUndo, action: #selector(undoPressed))
         configure(icon: redoButton, symbol: "arrow.uturn.forward", label: Strings.drawingRobotRedo, action: #selector(redoPressed))
@@ -208,7 +205,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
 
     private func configure(icon button: UIButton, symbol: String, label: String, action: Selector) {
         button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)), for: .normal)
-        button.tintColor = Colors.lightBlack
+        button.tintColor = .label
         button.accessibilityLabel = label
         button.addTarget(self, action: action, for: .touchUpInside)
         button.widthAnchor.constraint(equalToConstant: 48).isActive = true
@@ -227,7 +224,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         let label = UILabel()
         label.text = text
         label.font = .systemFont(ofSize: 17)
-        label.textColor = Colors.lightBlack
+        label.textColor = .label
         return label
     }
 
@@ -258,7 +255,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
 
     private func makeSpeedRow() -> UIView {
         speedLabel.font = .monospacedDigitSystemFont(ofSize: 17, weight: .regular)
-        speedLabel.textColor = Colors.lightBlack
+        speedLabel.textColor = .label
         let label = name(Strings.drawingRobotSpeed)
         for item in [label, speedLabel] {
             item.setContentHuggingPriority(.required, for: .horizontal)
@@ -400,8 +397,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     private func updateLineLength() {
         let (length, line) = lineText(PathPlanner.drivingLength(plannedPath) * Float(canvas.floorSize) / areaSize)
         let text = NSMutableAttributedString(string: line)
-        text.addAttributes([.font: UIFont.systemFont(ofSize: 18, weight: .semibold), .foregroundColor: Colors.lightBlack],
-                           range: (line as NSString).range(of: length))
+        text.addAttribute(.font, value: UIFont.systemFont(ofSize: 18, weight: .semibold), range: (line as NSString).range(of: length))
         statusLabel.attributedText = text
     }
 

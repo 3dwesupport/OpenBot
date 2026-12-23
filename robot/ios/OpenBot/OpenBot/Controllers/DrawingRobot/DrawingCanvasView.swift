@@ -68,11 +68,21 @@ class DrawingCanvasView: UIView {
     private func setup() {
         backgroundColor = UIColor.black.withAlphaComponent(DrawingCanvasView.dimAlpha)
         isOpaque = false
-        layer.borderColor = Colors.drawingGrid.cgColor
         clipsToBounds = true
         isMultipleTouchEnabled = false
         contentMode = .redraw
         isAccessibilityElement = true
+        updateBorderColor()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        updateBorderColor()
+    }
+
+    /// Unlike a view, a layer doesn't follow dark mode by itself.
+    private func updateBorderColor() {
+        layer.borderColor = UIColor.systemGray5.resolvedColor(with: traitCollection).cgColor
     }
 
     /// As fractions of the grid. From the middle outwards, so the grid zooms around its middle.
