@@ -525,14 +525,30 @@ class DrawingTests: XCTestCase {
         XCTAssertEqual(wheel.size, 1)
         var changes = 0
         wheel.onSizeChanged = { changes += 1 }
-        for _ in 0..<4 {
+        for _ in 0..<6 {
             wheel.accessibilityIncrement()
         }
-        XCTAssertEqual(wheel.size, 3)
-        XCTAssertEqual(changes, 2)
+        XCTAssertEqual(wheel.size, 5)
+        XCTAssertEqual(changes, 4)
         wheel.isEnabled = false
         wheel.accessibilityDecrement()
-        XCTAssertEqual(wheel.size, 3)
+        XCTAssertEqual(wheel.size, 5)
+    }
+
+    func testSizeWheelTellsWhenItTurns() {
+        let wheel = SizeWheelView()
+        var positions: [CGFloat] = []
+        wheel.onTurned = { positions.append(wheel.position) }
+        wheel.setSize(4)
+        XCTAssertEqual(positions, [4])
+    }
+
+    func testGridSquaresAreHalfAMeter() {
+        XCTAssertEqual(DrawingCanvasView.gridLines(floorSize: 1), [0.5])
+        XCTAssertEqual(DrawingCanvasView.gridLines(floorSize: 2), [0.25, 0.5, 0.75])
+        for size in SizeWheelView.sizes {
+            XCTAssertEqual(DrawingCanvasView.gridLines(floorSize: CGFloat(size)).count, 2 * size - 1)
+        }
     }
 
     func testCanvasHistory() {

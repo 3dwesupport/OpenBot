@@ -48,6 +48,8 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     private var plannedPath: [SIMD2<Float>] = []
     /// Where the robot faces at the start, in radians to the right of up on the drawing.
     private var startHeading: Float = 0
+    /// False while the status shows a message.
+    private var isLengthShown = false
 
     // Latest camera pose from ARKit (main thread).
     private var pose: (position: simd_float3, orientation: simd_quatf, tracking: Tracking)?
@@ -199,6 +201,8 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         configure(icon: redoButton, symbol: "arrow.uturn.forward", label: Strings.drawingRobotRedo, action: #selector(redoPressed))
         configure(icon: clearButton, symbol: "trash", label: Strings.drawingRobotClear, action: #selector(clearPressed))
         fill(tools, with: [statusLabel, undoButton, redoButton, clearButton], trailing: 8)
+        // Otherwise the text shrinks to the height of the previous one.
+        statusLabel.heightAnchor.constraint(equalTo: tools.heightAnchor).isActive = true
         tools.spacing = 12
     }
 
@@ -228,6 +232,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     }
 
     private func makeSizeRow() -> UIView {
+        sizeWheel.onTurned = { [weak self] in self?.updateFloorSize() }
         sizeWheel.setSize(UserDefaults.standard.integer(forKey: DrawingRobotFragment.sizeKey))
         sizeWheel.onSizeChanged = { [weak self] in self?.sizeChanged() }
         // The size in the wheel is a bit below its middle.
@@ -378,20 +383,31 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     private func showStatus(_ text: String) {
         statusLabel.text = text
         statusLabel.accessibilityLabel = nil
+        isLengthShown = false
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     private func showLineLength() {
-        let length = String(format: Strings.drawingRobotLength, locale: .current, PathPlanner.drivingLength(plannedPath))
-        let line = String(format: Strings.drawingRobotLine, length)
+        isLengthShown = true
+        updateLineLength()
+        // VoiceOver can't tell where the arrow points.
+        let help = lineText(PathPlanner.drivingLength(plannedPath)).line + ". " + Strings.drawingRobotReady
+        statusLabel.accessibilityLabel = help
+        UIAccessibility.post(notification: .announcement, argument: help)
+    }
+
+    /// Counts up or down with the grid while the size wheel turns.
+    private func updateLineLength() {
+        let (length, line) = lineText(PathPlanner.drivingLength(plannedPath) * Float(canvas.floorSize) / areaSize)
         let text = NSMutableAttributedString(string: line)
         text.addAttributes([.font: UIFont.systemFont(ofSize: 18, weight: .semibold), .foregroundColor: Colors.lightBlack],
                            range: (line as NSString).range(of: length))
         statusLabel.attributedText = text
-        // VoiceOver can't tell where the arrow points.
-        let help = line + ". " + Strings.drawingRobotReady
-        statusLabel.accessibilityLabel = help
-        UIAccessibility.post(notification: .announcement, argument: help)
+    }
+
+    private func lineText(_ meters: Float) -> (length: String, line: String) {
+        let length = String(format: Strings.drawingRobotLength, locale: .current, meters)
+        return (length, String(format: Strings.drawingRobotLine, length))
     }
 
     /// The same icon as on the other driving screens.
@@ -434,7 +450,16 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     private func sizeChanged() {
         UserDefaults.standard.set(sizeWheel.size, forKey: DrawingRobotFragment.sizeKey)
         canvas.clearTrail()
+        updateFloorSize()
         planPath()
+    }
+
+    /// The grid zooms with the size wheel, or changes at once when the user wants less motion.
+    private func updateFloorSize() {
+        canvas.floorSize = UIAccessibility.isReduceMotionEnabled ? CGFloat(sizeWheel.size) : sizeWheel.position
+        if isLengthShown {
+            updateLineLength()
+        }
     }
 
     private func planPath() {

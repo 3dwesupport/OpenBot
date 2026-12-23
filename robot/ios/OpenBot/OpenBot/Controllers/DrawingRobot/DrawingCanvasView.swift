@@ -21,6 +21,11 @@ class DrawingCanvasView: UIView {
         didSet { setNeedsDisplay() }
     }
 
+    /// In meters, also in between two sizes while the size wheel turns.
+    var floorSize: CGFloat = 1 {
+        didSet { setNeedsDisplay() }
+    }
+
     /// The line in drawing order, as fractions of the grid with y pointing down. Empty until the user has drawn.
     private(set) var stroke: [CGPoint] = []
     private var undoStates: [[CGPoint]] = []
@@ -31,7 +36,8 @@ class DrawingCanvasView: UIView {
     private var trail: [CGPoint] = []
     private var robot: (point: CGPoint, heading: CGFloat)?
 
-    private static let gridCells = 4
+    /// In meters.
+    private static let gridCellSize: CGFloat = 0.5
     private static let gridLineAlpha: CGFloat = 0.35
     /// Darkens the camera image, to see the white line on a bright floor.
     private static let dimAlpha: CGFloat = 0.3
@@ -67,6 +73,14 @@ class DrawingCanvasView: UIView {
         isMultipleTouchEnabled = false
         contentMode = .redraw
         isAccessibilityElement = true
+    }
+
+    /// As fractions of the grid. From the middle outwards, so the grid zooms around its middle.
+    static func gridLines(floorSize: CGFloat) -> [CGFloat] {
+        let cell = gridCellSize / floorSize
+        // Without the lines right on the edges.
+        let count = Int((0.5 / cell - 0.01).rounded(.down))
+        return (-count...count).map { 0.5 + CGFloat($0) * cell }
     }
 
     // MARK: - The line and its history
@@ -202,8 +216,7 @@ class DrawingCanvasView: UIView {
     private func drawGrid(in context: CGContext) {
         context.setStrokeColor(UIColor.white.withAlphaComponent(DrawingCanvasView.gridLineAlpha).cgColor)
         context.setLineWidth(1)
-        for i in 1..<DrawingCanvasView.gridCells {
-            let fraction = CGFloat(i) / CGFloat(DrawingCanvasView.gridCells)
+        for fraction in DrawingCanvasView.gridLines(floorSize: floorSize) {
             context.move(to: CGPoint(x: fraction * bounds.width, y: 0))
             context.addLine(to: CGPoint(x: fraction * bounds.width, y: bounds.height))
             context.move(to: CGPoint(x: 0, y: fraction * bounds.height))

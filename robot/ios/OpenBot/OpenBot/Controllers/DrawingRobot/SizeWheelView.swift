@@ -6,15 +6,19 @@
 import UIKit
 
 class SizeWheelView: UIView, UIGestureRecognizerDelegate {
-    static let sizes = 1...3
+    static let sizes = 1...5
 
     /// Called when the user has chosen another size.
     var onSizeChanged: (() -> Void)?
+    /// Called for every step while the wheel turns.
+    var onTurned: (() -> Void)?
 
     /// In meters.
     private(set) var size = SizeWheelView.sizes.lowerBound
     /// The size in the middle of the wheel, in between two sizes while it turns.
-    private var position = CGFloat(SizeWheelView.sizes.lowerBound)
+    private(set) var position = CGFloat(SizeWheelView.sizes.lowerBound) {
+        didSet { onTurned?() }
+    }
 
     var isEnabled = true {
         didSet {
