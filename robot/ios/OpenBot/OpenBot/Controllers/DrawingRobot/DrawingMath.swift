@@ -54,6 +54,11 @@ enum PathPlanner {
         return length < minPathLength ? [] : Array(simplified.dropFirst())
     }
 
+    /// In meters, from the start through all the waypoints.
+    static func drivingLength(_ waypoints: [SIMD2<Float>]) -> Float {
+        zip([SIMD2<Float>(0, 0)] + waypoints, waypoints).reduce(0) { $0 + simd_distance($1.0, $1.1) }
+    }
+
     /// Ramer–Douglas–Peucker. Iterative, since a long stroke can have thousands of points.
     private static func simplify(_ points: [SIMD2<Float>], tolerance: Float) -> [SIMD2<Float>] {
         var keep = Array(repeating: false, count: points.count)

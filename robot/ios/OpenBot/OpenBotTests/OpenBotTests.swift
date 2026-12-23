@@ -331,6 +331,11 @@ class DrawingTests: XCTestCase {
         XCTAssertTrue(PathPlanner.plan([], areaSize: 1).isEmpty)
     }
 
+    func testDrivingLengthCountsFromTheStart() {
+        XCTAssertEqual(PathPlanner.drivingLength([SIMD2<Float>(0, 1), SIMD2<Float>(2, 1)]), 3, accuracy: 1e-4)
+        XCTAssertEqual(PathPlanner.drivingLength([]), 0)
+    }
+
     func testRobotFacesWhereTheLineStarts() {
         XCTAssertEqual(startDegrees(stroke((0.5, 0.5), (0.5, 0.1))), 0, accuracy: 0.1)
         XCTAssertEqual(startDegrees(stroke((0.5, 0.5), (0.9, 0.5))), 90, accuracy: 0.1)

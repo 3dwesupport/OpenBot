@@ -68,11 +68,11 @@ class SizeWheelView: UIView, UIGestureRecognizerDelegate {
         addGestureRecognizer(pan)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         isAccessibilityElement = true
-        accessibilityLabel = Strings.drawingRobotGridSize
+        accessibilityLabel = Strings.drawingRobotFloorSize
         updateAccessibility()
     }
 
-    override var intrinsicContentSize: CGSize { CGSize(width: 180, height: 60) }
+    override var intrinsicContentSize: CGSize { CGSize(width: 160, height: 53) }
 
     /// Shows this size at once, without turning the wheel.
     func setSize(_ newSize: Int) {

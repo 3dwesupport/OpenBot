@@ -31,14 +31,19 @@ class DrawingCanvasView: UIView {
     private var trail: [CGPoint] = []
     private var robot: (point: CGPoint, heading: CGFloat)?
 
-    private static let gridCells = 8
-    static let cornerRadius: CGFloat = 12
-    private static let gridLineAlpha: CGFloat = 0.55
-    private static let lineWidth: CGFloat = 4
-    /// White around the line and the dots, to see them on any camera image.
-    private static let outline: CGFloat = 2
-    private static let dotRadius: CGFloat = 7
-    private static let robotSize: CGFloat = 12
+    private static let gridCells = 4
+    private static let gridLineAlpha: CGFloat = 0.35
+    /// Darkens the camera image, to see the white line on a bright floor.
+    private static let dimAlpha: CGFloat = 0.3
+    private static let lineWidth: CGFloat = 6
+    private static let lineOutline: CGFloat = 1
+    private static let lineOutlineAlpha: CGFloat = 0.35
+    /// The line is fainter while the robot drives over it.
+    private static let plannedLineAlpha: CGFloat = 0.45
+    private static let markerOutline: CGFloat = 4
+    private static let endRadius: CGFloat = 6
+    private static let robotRadius: CGFloat = 14
+    private static let arrowSize: CGFloat = 9
     /// Shorter strokes, as fractions of the grid, are accidental touches.
     private static let minStrokeLength: CGFloat = 0.03
     /// The trail only gets points that moved this far, so it stays short.
@@ -55,10 +60,8 @@ class DrawingCanvasView: UIView {
     }
 
     private func setup() {
-        backgroundColor = .clear
+        backgroundColor = UIColor.black.withAlphaComponent(DrawingCanvasView.dimAlpha)
         isOpaque = false
-        layer.cornerRadius = DrawingCanvasView.cornerRadius
-        layer.borderWidth = 2
         layer.borderColor = Colors.drawingGrid.cgColor
         clipsToBounds = true
         isMultipleTouchEnabled = false
@@ -183,23 +186,16 @@ class DrawingCanvasView: UIView {
         }
         drawGrid(in: context)
         if !currentStroke.isEmpty {
-            outlinedLine(currentStroke, in: context)
+            drawLine(currentStroke, in: context)
         } else if let start = stroke.first, let end = stroke.last {
-            outlinedLine(stroke, in: context)
-            dot(at: toView(end), color: Colors.drawingEnd, in: context)
-            dot(at: toView(start), color: Colors.drawingStart, in: context)
-            if robot == nil {
-                // The direction the robot has to face. It is on top of the line, so it needs an outline too.
-                let radius = DrawingCanvasView.dotRadius
-                let start = toView(start)
-                let tip = CGPoint(x: start.x + 3 * radius * sin(startHeading), y: start.y - 3 * radius * cos(startHeading))
-                arrow(at: tip, heading: startHeading, size: 1.6 * radius, color: .white, in: context)
-                arrow(at: tip, heading: startHeading, size: radius, color: Colors.drawingStart, in: context)
+            drawLine(stroke, alpha: robot == nil ? 1 : DrawingCanvasView.plannedLineAlpha, in: context)
+            marker(at: end, radius: DrawingCanvasView.endRadius, color: Colors.lightBlack, in: context)
+            if let robot = robot {
+                drawLine(trail, in: context)
+                robotMarker(at: robot.point, heading: robot.heading, in: context)
+            } else {
+                robotMarker(at: start, heading: startHeading, in: context)
             }
-        }
-        if let robot = robot {
-            strokeLine(trail, color: Colors.drawingTrail, width: DrawingCanvasView.lineWidth / 2, in: context)
-            arrow(at: toView(robot.point), heading: robot.heading, size: DrawingCanvasView.robotSize, color: Colors.drawingArrow, in: context)
         }
     }
 
@@ -216,10 +212,11 @@ class DrawingCanvasView: UIView {
         context.strokePath()
     }
 
-    private func outlinedLine(_ points: [CGPoint], in context: CGContext) {
+    private func drawLine(_ points: [CGPoint], alpha: CGFloat = 1, in context: CGContext) {
         let width = DrawingCanvasView.lineWidth
-        strokeLine(points, color: .white, width: width + 2 * DrawingCanvasView.outline, in: context)
-        strokeLine(points, color: Colors.drawingBlue, width: width, in: context)
+        strokeLine(points, color: UIColor.black.withAlphaComponent(DrawingCanvasView.lineOutlineAlpha * alpha),
+                   width: width + 2 * DrawingCanvasView.lineOutline, in: context)
+        strokeLine(points, color: UIColor.white.withAlphaComponent(alpha), width: width, in: context)
     }
 
     private func strokeLine(_ points: [CGPoint], color: UIColor, width: CGFloat, in context: CGContext) {
@@ -234,12 +231,26 @@ class DrawingCanvasView: UIView {
         context.strokePath()
     }
 
-    private func dot(at p: CGPoint, color: UIColor, in context: CGContext) {
-        let radius = DrawingCanvasView.dotRadius
-        for (radius, color) in [(radius + DrawingCanvasView.outline, UIColor.white), (radius, color)] {
+    private func marker(at point: CGPoint, radius: CGFloat, color: UIColor, in context: CGContext) {
+        let p = inside(point, radius: radius)
+        for (radius, color) in [(radius + DrawingCanvasView.markerOutline, UIColor.white), (radius, color)] {
             context.setFillColor(color.cgColor)
             context.fillEllipse(in: CGRect(x: p.x - radius, y: p.y - radius, width: 2 * radius, height: 2 * radius))
         }
+    }
+
+    /// The robot, or where it has to start. The arrow shows where it faces.
+    private func robotMarker(at point: CGPoint, heading: CGFloat, in context: CGContext) {
+        let radius = DrawingCanvasView.robotRadius
+        marker(at: point, radius: radius, color: Colors.drawingBlue, in: context)
+        arrow(at: inside(point, radius: radius), heading: heading, size: DrawingCanvasView.arrowSize, color: .white, in: context)
+    }
+
+    /// Keeps a marker at the edge of the grid whole.
+    private func inside(_ point: CGPoint, radius: CGFloat) -> CGPoint {
+        let p = toView(point)
+        let margin = radius + DrawingCanvasView.markerOutline
+        return CGPoint(x: max(margin, min(bounds.width - margin, p.x)), y: max(margin, min(bounds.height - margin, p.y)))
     }
 
     private func arrow(at p: CGPoint, heading: CGFloat, size: CGFloat, color: UIColor, in context: CGContext) {

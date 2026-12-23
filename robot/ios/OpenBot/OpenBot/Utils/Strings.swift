@@ -303,7 +303,9 @@ struct Strings {
     static var drawingRobotUndo: String { L10n.string("drawingRobotUndo") }
     static var drawingRobotRedo: String { L10n.string("drawingRobotRedo") }
     static var drawingRobotClear: String { L10n.string("drawingRobotClear") }
-    static var drawingRobotGridSize: String { L10n.string("drawingRobotGridSize") }
+    static var drawingRobotFloorSize: String { L10n.string("drawingRobotFloorSize") }
+    static var drawingRobotLength: String { L10n.string("drawingRobotLength") }
+    static var drawingRobotLine: String { L10n.string("drawingRobotLine") }
     /// Takes the size in meters.
     static var drawingRobotSize: String { L10n.string("drawingRobotSize") }
     static var drawingRobotSpeed: String { L10n.string("drawingRobotSpeed") }

@@ -203,7 +203,7 @@
 /* Drawing Robot */
 "drawingRobot" = "그리고 주행하기";
 "drawingRobotHint" = "로봇이 갈 경로를 그리세요";
-"drawingRobotReady" = "로봇을 선의 시작점에 초록색 화살표 방향을 향하게 놓고 시작을 누르세요.";
+"drawingRobotReady" = "로봇을 선의 시작점에 파란색 화살표 방향을 향하게 놓고 시작을 누르세요.";
 "drawingRobotTooShort" = "선이 너무 짧습니다. 더 긴 선을 그리세요.";
 "drawingRobotNotConnected" = "먼저 로봇을 연결하세요.";
 "drawingRobotWaitTracking" = "아직 추적 중이 아닙니다. 휴대폰을 천천히 움직인 후 다시 시도하세요.";
@@ -212,14 +212,16 @@
 "drawingRobotDone" = "완료되었습니다. 다시 그리려면 시작을 누르거나 새 선을 그리세요.";
 "drawingRobotOffCourse" = "로봇이 경로를 벗어나 정지했습니다.";
 "drawingRobotStuck" = "로봇이 움직이지 못해 정지했습니다.";
-"drawingRobotStart" = "로봇 시작";
+"drawingRobotStart" = "시작";
 "drawingRobotBack" = "뒤로";
 "drawingRobotUndo" = "실행 취소";
 "drawingRobotRedo" = "다시 실행";
 "drawingRobotClear" = "지우기";
-"drawingRobotGridSize" = "그리드 크기";
+"drawingRobotFloorSize" = "바닥 크기";
+"drawingRobotLength" = "%.1f m";
+"drawingRobotLine" = "선 %@";
 "drawingRobotSize" = "%1$d × %1$d m";
-"drawingRobotSpeed" = "로봇 속도";
+"drawingRobotSpeed" = "속도";
 
 /* Model Management filter dropdown */
 "modelFilterAll" = "전체";

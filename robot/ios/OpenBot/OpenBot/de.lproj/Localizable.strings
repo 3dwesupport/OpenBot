@@ -203,7 +203,7 @@
 /* Drawing Robot */
 "drawingRobot" = "Zeichnen & Fahren";
 "drawingRobotHint" = "Zeichne einen Weg für deinen Roboter";
-"drawingRobotReady" = "Stelle den Roboter an den Anfang der Linie, in Richtung des grünen Pfeils, und drücke Start.";
+"drawingRobotReady" = "Stelle den Roboter an den Anfang der Linie, in Richtung des blauen Pfeils, und drücke Start.";
 "drawingRobotTooShort" = "Die Linie ist zu kurz. Zeichne eine längere Linie.";
 "drawingRobotNotConnected" = "Verbinde zuerst den Roboter.";
 "drawingRobotWaitTracking" = "Noch kein Tracking. Bewege das Handy langsam und versuche es erneut.";
@@ -212,12 +212,14 @@
 "drawingRobotDone" = "Fertig. Drücke Start, um sie erneut zu zeichnen, oder zeichne eine neue Linie.";
 "drawingRobotOffCourse" = "Der Roboter ist vom Pfad abgekommen und wurde gestoppt.";
 "drawingRobotStuck" = "Der Roboter steckt fest und wurde gestoppt.";
-"drawingRobotStart" = "Roboter starten";
+"drawingRobotStart" = "Start";
 "drawingRobotBack" = "Zurück";
 "drawingRobotUndo" = "Rückgängig";
 "drawingRobotRedo" = "Wiederholen";
 "drawingRobotClear" = "Löschen";
-"drawingRobotGridSize" = "Rastergröße";
+"drawingRobotFloorSize" = "Bodenfläche";
+"drawingRobotLength" = "%.1f m";
+"drawingRobotLine" = "%@ Linie";
 "drawingRobotSize" = "%1$d × %1$d m";
 "drawingRobotSpeed" = "Tempo";
 

@@ -17,7 +17,8 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     private var session: ARSession { cameraView.session }
     private let bluetooth = bluetoothDataController.shared
 
-    private let topStack = UIStackView(), bottomStack = UIStackView()
+    private let header = UIView(), controls = UIStackView()
+    private let tools = UIStackView()
     /// The controls scroll when they don't fit, which happens in landscape on small phones.
     private let scrollView = UIScrollView()
     private let canvas = DrawingCanvasView()
@@ -28,7 +29,14 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     private let speedLabel = UILabel()
     private let speedSlider = UISlider()
     private let startButton = UIButton(type: .system), stopButton = UIButton(type: .system)
+    private lazy var toolsHeight = tools.heightAnchor.constraint(equalToConstant: 72)
+    private lazy var startHeight = startButton.heightAnchor.constraint(equalToConstant: 60)
     private var portraitConstraints: [NSLayoutConstraint] = [], landscapeConstraints: [NSLayoutConstraint] = []
+
+    private static let margin: CGFloat = 20
+    private static let minGap: CGFloat = 8
+    private static let landscapeMargin: CGFloat = 12
+    private static let landscapeCornerRadius: CGFloat = 12
 
     private static let minSpeed: Float = 40, maxSpeed: Float = 75, speedStep: Float = 5
 
@@ -105,17 +113,25 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         super.viewWillDisappear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)
         // Leaving the screen must never leave the robot driving.
-        finishRun(Strings.drawingRobotReady)
+        finishRun()
         session.pause()
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        // The grid next to the controls in landscape, between them in portrait.
+        // The grid next to the controls in landscape, above them in portrait.
         let isLandscape = view.bounds.width > view.bounds.height
         NSLayoutConstraint.deactivate(isLandscape ? portraitConstraints : landscapeConstraints)
         NSLayoutConstraint.activate(isLandscape ? landscapeConstraints : portraitConstraints)
-        bottomStack.spacing = isLandscape ? 4 : 10
+        toolsHeight.constant = isLandscape ? 64 : 72
+        startHeight.constant = isLandscape ? 56 : 60
+        for button in [startButton, stopButton] {
+            button.layer.cornerRadius = startHeight.constant / 2
+        }
+        let cornerRadius = isLandscape ? DrawingRobotFragment.landscapeCornerRadius : 0
+        cameraBox.layer.cornerRadius = cornerRadius
+        canvas.layer.cornerRadius = cornerRadius
+        canvas.layer.borderWidth = isLandscape ? 2 : 0
     }
 
     deinit {
@@ -128,50 +144,30 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         canvas.accessibilityLabel = Strings.drawingRobot
         cameraView.backgroundColor = Colors.drawingText
         cameraBox.backgroundColor = Colors.drawingText
-        cameraBox.layer.cornerRadius = DrawingCanvasView.cornerRadius
         cameraBox.clipsToBounds = true
-
-        statusLabel.numberOfLines = 0
-        statusLabel.textAlignment = .center
-        statusLabel.textColor = Colors.drawingText
-        statusLabel.font = .systemFont(ofSize: 14)
-        // Room for two lines, so the grid doesn't jump when the text changes.
-        statusLabel.heightAnchor.constraint(greaterThanOrEqualToConstant: 34).isActive = true
-
-        configure(tool: undoButton, symbol: "arrow.uturn.backward", label: Strings.drawingRobotUndo, action: #selector(undoPressed))
-        configure(tool: redoButton, symbol: "arrow.uturn.forward", label: Strings.drawingRobotRedo, action: #selector(redoPressed))
-        configure(tool: clearButton, symbol: "trash.fill", label: Strings.drawingRobotClear, action: #selector(clearPressed))
-        let tools = UIStackView(arrangedSubviews: [
-            captioned(undoButton, Strings.drawingRobotUndo), captioned(redoButton, Strings.drawingRobotRedo),
-            captioned(clearButton, Strings.drawingRobotClear),
-        ])
-        tools.distribution = .fillEqually
+        setupHeader()
+        setupTools()
+        setupSpeedSlider()
+        setupStartStop()
 
         let divider = UIView()
         divider.backgroundColor = Colors.drawingGrid
         divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
-
-        topStack.axis = .vertical
-        topStack.spacing = 4
-        [makeHeader(), statusLabel].forEach(topStack.addArrangedSubview)
-
-        bottomStack.axis = .vertical
-        [tools, divider, titled(Strings.drawingRobotGridSize), makeSizeWheel(),
-         titled(Strings.drawingRobotSpeed, value: speedLabel), speedSlider].forEach(bottomStack.addArrangedSubview)
-        setupSpeedSlider()
-        setupConstraints()
+        controls.axis = .vertical
+        let gaps = [UIView(), UIView(), UIView()]
+        [tools, divider, gaps[0], makeSizeRow(), gaps[1], makeSpeedRow(), gaps[2]].forEach(controls.addArrangedSubview)
+        setupConstraints(gaps: gaps)
     }
 
-    private func makeHeader() -> UIView {
-        let header = UIView()
+    private func setupHeader() {
         let back = UIButton(type: .system)
-        configure(tool: back, symbol: "chevron.left", label: Strings.drawingRobotBack, action: #selector(backPressed))
+        configure(icon: back, symbol: "arrow.left", label: Strings.drawingRobotBack, action: #selector(backPressed))
         let title = UILabel()
         title.text = Strings.drawingRobot
-        title.font = .boldSystemFont(ofSize: 22)
+        title.font = .systemFont(ofSize: 22)
         title.textColor = Colors.lightBlack
-        title.textAlignment = .center
         title.adjustsFontSizeToFitWidth = true
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         bluetoothButton.accessibilityLabel = Strings.bluetooth
         bluetoothButton.addTarget(self, action: #selector(bluetoothPressed), for: .touchUpInside)
         for item in [back, title, bluetoothButton] {
@@ -180,61 +176,94 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
             item.centerYAnchor.constraint(equalTo: header.centerYAnchor).isActive = true
         }
         NSLayoutConstraint.activate([
-            header.heightAnchor.constraint(equalToConstant: 44),
-            back.leadingAnchor.constraint(equalTo: header.leadingAnchor),
-            title.leadingAnchor.constraint(equalTo: back.trailingAnchor, constant: 8),
-            title.trailingAnchor.constraint(equalTo: bluetoothButton.leadingAnchor, constant: -8),
-            bluetoothButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
-            bluetoothButton.widthAnchor.constraint(equalToConstant: 44),
-            bluetoothButton.heightAnchor.constraint(equalToConstant: 44),
+            header.heightAnchor.constraint(equalToConstant: 56),
+            back.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 8),
+            title.leadingAnchor.constraint(equalTo: back.trailingAnchor, constant: 12),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: bluetoothButton.leadingAnchor, constant: -8),
+            bluetoothButton.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -8),
+            bluetoothButton.widthAnchor.constraint(equalToConstant: 48),
+            bluetoothButton.heightAnchor.constraint(equalToConstant: 48),
         ])
-        return header
     }
 
-    /// A round gray button.
-    private func configure(tool button: UIButton, symbol: String, label: String, action: Selector) {
-        button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(weight: .semibold)), for: .normal)
+    /// The line's length or a message, and the buttons to change the line.
+    private func setupTools() {
+        statusLabel.numberOfLines = 5
+        statusLabel.adjustsFontSizeToFitWidth = true
+        statusLabel.minimumScaleFactor = 0.7
+        // A long message must not make the grid smaller in landscape.
+        statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        statusLabel.textColor = Colors.drawingText
+        statusLabel.font = .systemFont(ofSize: 13)
+        configure(icon: undoButton, symbol: "arrow.uturn.backward", label: Strings.drawingRobotUndo, action: #selector(undoPressed))
+        configure(icon: redoButton, symbol: "arrow.uturn.forward", label: Strings.drawingRobotRedo, action: #selector(redoPressed))
+        configure(icon: clearButton, symbol: "trash", label: Strings.drawingRobotClear, action: #selector(clearPressed))
+        fill(tools, with: [statusLabel, undoButton, redoButton, clearButton], trailing: 8)
+        tools.spacing = 12
+    }
+
+    private func configure(icon button: UIButton, symbol: String, label: String, action: Selector) {
+        button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)), for: .normal)
         button.tintColor = Colors.lightBlack
-        button.backgroundColor = Colors.drawingOption
-        button.layer.cornerRadius = 22
         button.accessibilityLabel = label
         button.addTarget(self, action: action, for: .touchUpInside)
-        button.widthAnchor.constraint(equalToConstant: 44).isActive = true
-        button.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        button.widthAnchor.constraint(equalToConstant: 48).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 48).isActive = true
     }
 
-    private func captioned(_ button: UIButton, _ text: String) -> UIView {
-        let caption = UILabel()
-        caption.text = text
-        caption.font = .systemFont(ofSize: 12)
-        caption.textColor = Colors.drawingText
-        caption.isAccessibilityElement = false
-        let stack = UIStackView(arrangedSubviews: [button, caption])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 2
-        return stack
+    private func fill(_ row: UIStackView, with views: [UIView], trailing: CGFloat = DrawingRobotFragment.margin) {
+        views.forEach(row.addArrangedSubview)
+        row.alignment = .center
+        row.isLayoutMarginsRelativeArrangement = true
+        row.insetsLayoutMarginsFromSafeArea = false
+        row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: DrawingRobotFragment.margin, bottom: 0, trailing: trailing)
     }
 
-    private func titled(_ text: String, value: UILabel = UILabel()) -> UIView {
-        let title = UILabel()
-        title.text = text
-        title.font = .boldSystemFont(ofSize: 16)
-        title.textColor = Colors.lightBlack
-        value.font = .systemFont(ofSize: 15)
-        value.textColor = Colors.drawingText
-        value.setContentHuggingPriority(.required, for: .horizontal)
-        return UIStackView(arrangedSubviews: [title, value])
+    private func name(_ text: String) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.font = .systemFont(ofSize: 17)
+        label.textColor = Colors.lightBlack
+        return label
     }
 
-    private func makeSizeWheel() -> UIView {
+    private func makeSizeRow() -> UIView {
         sizeWheel.setSize(UserDefaults.standard.integer(forKey: DrawingRobotFragment.sizeKey))
         sizeWheel.onSizeChanged = { [weak self] in self?.sizeChanged() }
-        // The stack would stretch the wheel over the whole width.
-        let stack = UIStackView(arrangedSubviews: [sizeWheel])
-        stack.axis = .vertical
-        stack.alignment = .center
-        return stack
+        // The size in the wheel is a bit below its middle.
+        let label = name(Strings.drawingRobotFloorSize)
+        let box = UIView()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: box.topAnchor, constant: 10),
+            label.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            label.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+        ])
+        sizeWheel.setContentHuggingPriority(.required, for: .horizontal)
+        sizeWheel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        sizeWheel.setContentHuggingPriority(.required, for: .vertical)
+        sizeWheel.setContentCompressionResistancePriority(.required, for: .vertical)
+        let row = UIStackView()
+        fill(row, with: [box, sizeWheel], trailing: 36)
+        row.heightAnchor.constraint(equalTo: sizeWheel.heightAnchor).isActive = true
+        return row
+    }
+
+    private func makeSpeedRow() -> UIView {
+        speedLabel.font = .monospacedDigitSystemFont(ofSize: 17, weight: .regular)
+        speedLabel.textColor = Colors.lightBlack
+        let label = name(Strings.drawingRobotSpeed)
+        for item in [label, speedLabel] {
+            item.setContentHuggingPriority(.required, for: .horizontal)
+            item.setContentCompressionResistancePriority(.required, for: .horizontal)
+        }
+        let row = UIStackView()
+        fill(row, with: [label, speedSlider, speedLabel])
+        row.spacing = 20
+        row.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        return row
     }
 
     private func setupSpeedSlider() {
@@ -248,53 +277,45 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         showSpeed()
     }
 
-    private func makeStartStop() -> UIView {
-        configure(main: startButton, symbol: "play.fill", title: Strings.drawingRobotStart, color: Colors.drawingBlue)
+    private func setupStartStop() {
+        configure(main: startButton, title: Strings.drawingRobotStart, color: Colors.drawingBlue)
         startButton.addTarget(self, action: #selector(startPressed), for: .touchUpInside)
-        configure(main: stopButton, symbol: "stop.fill", title: Strings.stopLabel, color: UIColor(red: 0.8, green: 0, blue: 0, alpha: 1))
+        configure(main: stopButton, title: Strings.stopLabel, color: UIColor(red: 0.8, green: 0, blue: 0, alpha: 1))
         // Stop on finger down, not on release, so the robot stops the moment the button is touched.
         stopButton.addTarget(self, action: #selector(stopPressed), for: .touchDown)
-        return UIStackView(arrangedSubviews: [startButton, stopButton])
     }
 
-    private func configure(main button: UIButton, symbol: String, title: String, color: UIColor) {
-        button.setImage(UIImage(systemName: symbol), for: .normal)
-        button.setTitle("  " + title, for: .normal)
-        button.accessibilityLabel = title
+    private func configure(main button: UIButton, title: String, color: UIColor) {
+        button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(ofSize: 18, weight: .medium)
         button.setTitleColor(.white, for: .normal)
-        button.tintColor = .white
         button.backgroundColor = color
-        button.layer.cornerRadius = 26
-        button.heightAnchor.constraint(equalToConstant: 52).isActive = true
     }
 
-    private func setupConstraints() {
-        let startStop = makeStartStop()
-        for item in [topStack, cameraBox, canvas, scrollView, startStop] {
+    private func setupConstraints(gaps: [UIView]) {
+        for item in [header, cameraBox, canvas, scrollView, startButton, stopButton] {
             item.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(item)
         }
         cameraView.translatesAutoresizingMaskIntoConstraints = false
         cameraBox.addSubview(cameraView)
-        bottomStack.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(bottomStack)
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(controls)
         let safe = view.safeAreaLayoutGuide
-        // The space the grid can use. The grid is the largest square that fits in it.
-        let space = UILayoutGuide()
-        view.addLayoutGuide(space)
-        let fillWidth = canvas.widthAnchor.constraint(equalTo: space.widthAnchor)
-        // Showing all controls is more important than a large grid. Both are below the default, which keeps the controls
-        // from being squeezed.
-        fillWidth.priority = .defaultHigh - 2
-        let showAllControls = scrollView.heightAnchor.constraint(equalTo: bottomStack.heightAnchor)
+        let edge = DrawingRobotFragment.landscapeMargin
+        let bottomGap = UILayoutGuide()
+        view.addLayoutGuide(bottomGap)
+        // Showing all controls is more important than a large grid, and that more than large gaps.
+        let showAllControls = scrollView.heightAnchor.constraint(greaterThanOrEqualTo: controls.heightAnchor)
         showAllControls.priority = .defaultHigh - 1
+        let fillWidth = canvas.widthAnchor.constraint(equalTo: safe.widthAnchor)
+        fillWidth.priority = .defaultHigh - 2
+        let fillHeight = canvas.heightAnchor.constraint(equalTo: safe.heightAnchor, constant: -2 * edge)
+        fillHeight.priority = .defaultHigh - 2
+        let smallGaps = gaps[0].heightAnchor.constraint(equalToConstant: DrawingRobotFragment.minGap)
+        smallGaps.priority = .defaultLow
         NSLayoutConstraint.activate([
             canvas.heightAnchor.constraint(equalTo: canvas.widthAnchor),
-            canvas.widthAnchor.constraint(lessThanOrEqualTo: space.widthAnchor),
-            canvas.heightAnchor.constraint(lessThanOrEqualTo: space.heightAnchor),
-            canvas.centerXAnchor.constraint(equalTo: space.centerXAnchor),
-            fillWidth,
             cameraBox.topAnchor.constraint(equalTo: canvas.topAnchor),
             cameraView.topAnchor.constraint(equalTo: cameraBox.topAnchor),
             cameraBox.bottomAnchor.constraint(equalTo: canvas.bottomAnchor),
@@ -303,43 +324,74 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
             cameraView.leadingAnchor.constraint(equalTo: cameraBox.leadingAnchor),
             cameraBox.trailingAnchor.constraint(equalTo: canvas.trailingAnchor),
             cameraView.trailingAnchor.constraint(equalTo: cameraBox.trailingAnchor),
-            space.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
-            topStack.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
-            topStack.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
-            scrollView.leadingAnchor.constraint(equalTo: topStack.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: topStack.trailingAnchor),
+            header.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             showAllControls,
-            bottomStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
-            bottomStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
-            bottomStack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
-            bottomStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
-            bottomStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            // The gaps share the spare height.
+            controls.heightAnchor.constraint(greaterThanOrEqualTo: scrollView.frameLayoutGuide.heightAnchor),
+            gaps[0].heightAnchor.constraint(greaterThanOrEqualToConstant: DrawingRobotFragment.minGap),
+            gaps[1].heightAnchor.constraint(equalTo: gaps[0].heightAnchor),
+            gaps[2].heightAnchor.constraint(equalTo: gaps[0].heightAnchor),
+            smallGaps,
+            toolsHeight,
+            startHeight,
+            controls.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
+            controls.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            controls.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
+            controls.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
+            controls.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
             // Outside of the scrolling part, so Stop is always in reach.
-            startStop.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: 8),
-            startStop.leadingAnchor.constraint(equalTo: topStack.leadingAnchor),
-            startStop.trailingAnchor.constraint(equalTo: topStack.trailingAnchor),
-            startStop.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
+            startButton.topAnchor.constraint(equalTo: scrollView.bottomAnchor),
+            startButton.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: DrawingRobotFragment.margin),
+            startButton.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -DrawingRobotFragment.margin),
+            stopButton.topAnchor.constraint(equalTo: startButton.topAnchor),
+            stopButton.bottomAnchor.constraint(equalTo: startButton.bottomAnchor),
+            stopButton.leadingAnchor.constraint(equalTo: startButton.leadingAnchor),
+            stopButton.trailingAnchor.constraint(equalTo: startButton.trailingAnchor),
         ])
         portraitConstraints = [
-            canvas.centerYAnchor.constraint(equalTo: space.centerYAnchor),
-            topStack.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
-            space.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
-            space.topAnchor.constraint(equalTo: topStack.bottomAnchor, constant: 8),
-            space.bottomAnchor.constraint(equalTo: scrollView.topAnchor, constant: -10),
+            header.topAnchor.constraint(equalTo: safe.topAnchor),
+            header.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            canvas.topAnchor.constraint(equalTo: header.bottomAnchor),
+            canvas.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            canvas.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor),
+            fillWidth,
+            scrollView.topAnchor.constraint(equalTo: canvas.bottomAnchor),
+            bottomGap.topAnchor.constraint(equalTo: startButton.bottomAnchor),
+            bottomGap.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            bottomGap.heightAnchor.constraint(equalTo: gaps[0].heightAnchor),
         ]
         landscapeConstraints = [
-            canvas.topAnchor.constraint(equalTo: space.topAnchor),
-            space.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
-            space.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
-            space.widthAnchor.constraint(equalTo: safe.widthAnchor, multiplier: 0.5, constant: -24),
-            topStack.leadingAnchor.constraint(equalTo: space.trailingAnchor, constant: 16),
-            scrollView.topAnchor.constraint(greaterThanOrEqualTo: topStack.bottomAnchor, constant: 4),
+            canvas.topAnchor.constraint(equalTo: safe.topAnchor, constant: edge),
+            canvas.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: edge),
+            canvas.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, multiplier: 0.5, constant: -edge / 2),
+            canvas.bottomAnchor.constraint(lessThanOrEqualTo: safe.bottomAnchor, constant: -edge),
+            fillHeight,
+            header.topAnchor.constraint(equalTo: canvas.topAnchor),
+            header.leadingAnchor.constraint(equalTo: canvas.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: header.bottomAnchor),
+            startButton.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -edge),
         ]
     }
 
     private func showStatus(_ text: String) {
         statusLabel.text = text
+        statusLabel.accessibilityLabel = nil
         UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
+    private func showLineLength() {
+        let length = String(format: Strings.drawingRobotLength, locale: .current, PathPlanner.drivingLength(plannedPath))
+        let line = String(format: Strings.drawingRobotLine, length)
+        let text = NSMutableAttributedString(string: line)
+        text.addAttributes([.font: UIFont.systemFont(ofSize: 18, weight: .semibold), .foregroundColor: Colors.lightBlack],
+                           range: (line as NSString).range(of: length))
+        statusLabel.attributedText = text
+        // VoiceOver can't tell where the arrow points.
+        let help = line + ". " + Strings.drawingRobotReady
+        statusLabel.accessibilityLabel = help
+        UIAccessibility.post(notification: .announcement, argument: help)
     }
 
     /// The same icon as on the other driving screens.
@@ -391,8 +443,10 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         canvas.startHeading = CGFloat(startHeading)
         if canvas.stroke.isEmpty {
             showStatus(Strings.drawingRobotHint)
+        } else if plannedPath.isEmpty {
+            showStatus(Strings.drawingRobotTooShort)
         } else {
-            showStatus(plannedPath.isEmpty ? Strings.drawingRobotTooShort : Strings.drawingRobotReady)
+            showLineLength()
         }
         updateButtons()
     }
@@ -445,20 +499,24 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     }
 
     @objc private func stopPressed() {
-        finishRun(Strings.drawingRobotReady)
+        finishRun()
     }
 
     @objc private func appWillResignActive() {
-        finishRun(Strings.drawingRobotReady)
+        finishRun()
     }
 
-    /// Does nothing when not driving.
-    private func finishRun(_ message: String) {
+    /// Does nothing when not driving. Without a message it shows the line's length.
+    private func finishRun(_ message: String? = nil) {
         guard isRunning else {
             return
         }
         stopDriving()
-        showStatus(message)
+        if let message = message {
+            showStatus(message)
+        } else {
+            showLineLength()
+        }
     }
 
     /// If camera poses stop arriving, the robot is stopped instead of driving on with its last command.
