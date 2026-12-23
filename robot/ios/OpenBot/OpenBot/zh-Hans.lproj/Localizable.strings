@@ -203,7 +203,7 @@
 /* Drawing Robot */
 "drawingRobot" = "绘制与行驶";
 "drawingRobotHint" = "为你的机器人绘制路径";
-"drawingRobotReady" = "将机器人放在线的起点，朝向上方，然后按开始。";
+"drawingRobotReady" = "将机器人放在线的起点，朝向绿色箭头的方向，然后按开始。";
 "drawingRobotTooShort" = "线条太短。请画一条更长的线。";
 "drawingRobotNotConnected" = "请先连接机器人。";
 "drawingRobotWaitTracking" = "尚未开始追踪。请缓慢移动手机后重试。";
@@ -211,12 +211,13 @@
 "drawingRobotDriving" = "正在绘制线条。按停止可取消。";
 "drawingRobotDone" = "完成。按开始可再次绘制，或画一条新线。";
 "drawingRobotOffCourse" = "机器人偏离了路径，已被停止。";
+"drawingRobotStuck" = "机器人被卡住，已被停止。";
 "drawingRobotStart" = "启动机器人";
 "drawingRobotBack" = "返回";
 "drawingRobotUndo" = "撤销";
 "drawingRobotRedo" = "重做";
 "drawingRobotClear" = "清除";
-"drawingRobotPathSize" = "尺寸";
+"drawingRobotGridSize" = "网格尺寸";
 "drawingRobotSize" = "%1$d × %1$d 米";
 "drawingRobotSpeed" = "机器人速度";
 

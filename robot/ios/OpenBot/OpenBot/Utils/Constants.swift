@@ -74,6 +74,8 @@ struct Colors {
     static let drawingGrid = UIColor(red: 227.0 / 255.0, green: 230.0 / 255.0, blue: 238.0 / 255.0, alpha: 1.00)
     static let drawingStart = UIColor(red: 30.0 / 255.0, green: 158.0 / 255.0, blue: 74.0 / 255.0, alpha: 1.00)
     static let drawingEnd = UIColor(red: 229.0 / 255.0, green: 57.0 / 255.0, blue: 53.0 / 255.0, alpha: 1.00)
+    static let drawingArrow = UIColor(red: 1.0, green: 171.0 / 255.0, blue: 0, alpha: 1.00)
+    static let drawingText = UIColor(red: 64.0 / 255.0, green: 64.0 / 255.0, blue: 65.0 / 255.0, alpha: 1.00)
     static let drawingTrail = UIColor(red: 147.0 / 255.0, green: 196.0 / 255.0, blue: 125.0 / 255.0, alpha: 1.00)
     static let modelColor = UIColor(red: 183.0 / 255.0, green: 138.0 / 255.0, blue: 164.0 / 255.0, alpha: 1.00)
 }

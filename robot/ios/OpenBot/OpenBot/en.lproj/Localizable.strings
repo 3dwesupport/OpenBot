@@ -203,7 +203,7 @@
 /* Drawing Robot */
 "drawingRobot" = "Draw & Drive";
 "drawingRobotHint" = "Draw a path for your robot";
-"drawingRobotReady" = "Place the robot at the start of the line, facing up, then press Start.";
+"drawingRobotReady" = "Place the robot at the start of the line, facing along the green arrow, then press Start.";
 "drawingRobotTooShort" = "That line is too short. Draw a longer line.";
 "drawingRobotNotConnected" = "Connect the robot first.";
 "drawingRobotWaitTracking" = "Not tracking yet. Move the phone slowly and try again.";
@@ -211,12 +211,13 @@
 "drawingRobotDriving" = "Drawing the line. Press Stop to cancel.";
 "drawingRobotDone" = "Done. Press Start to draw it again, or draw a new line.";
 "drawingRobotOffCourse" = "The robot left the path and was stopped.";
+"drawingRobotStuck" = "The robot is stuck and was stopped.";
 "drawingRobotStart" = "Start Robot";
 "drawingRobotBack" = "Back";
 "drawingRobotUndo" = "Undo";
 "drawingRobotRedo" = "Redo";
 "drawingRobotClear" = "Clear";
-"drawingRobotPathSize" = "Path Size";
+"drawingRobotGridSize" = "Grid Size";
 "drawingRobotSize" = "%1$d × %1$d m";
 "drawingRobotSpeed" = "Robot Speed";
 

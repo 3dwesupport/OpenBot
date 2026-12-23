@@ -297,12 +297,13 @@ struct Strings {
     static var drawingRobotDriving: String { L10n.string("drawingRobotDriving") }
     static var drawingRobotDone: String { L10n.string("drawingRobotDone") }
     static var drawingRobotOffCourse: String { L10n.string("drawingRobotOffCourse") }
+    static var drawingRobotStuck: String { L10n.string("drawingRobotStuck") }
     static var drawingRobotStart: String { L10n.string("drawingRobotStart") }
     static var drawingRobotBack: String { L10n.string("drawingRobotBack") }
     static var drawingRobotUndo: String { L10n.string("drawingRobotUndo") }
     static var drawingRobotRedo: String { L10n.string("drawingRobotRedo") }
     static var drawingRobotClear: String { L10n.string("drawingRobotClear") }
-    static var drawingRobotPathSize: String { L10n.string("drawingRobotPathSize") }
+    static var drawingRobotGridSize: String { L10n.string("drawingRobotGridSize") }
     /// Takes the size in meters.
     static var drawingRobotSize: String { L10n.string("drawingRobotSize") }
     static var drawingRobotSpeed: String { L10n.string("drawingRobotSpeed") }

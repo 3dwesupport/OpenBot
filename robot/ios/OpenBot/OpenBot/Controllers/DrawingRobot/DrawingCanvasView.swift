@@ -1,6 +1,6 @@
 //
-// Drawing robot: a square grid the user draws a single line on. It stands for a real floor area.
-// It also shows the robot and the path it really took.
+// Draw & Drive: a square grid the user draws a single line on. It stands for a real floor area.
+// It is see-through, with the live camera image behind it, and also shows the robot and the path it really took.
 //
 
 import UIKit
@@ -16,6 +16,11 @@ class DrawingCanvasView: UIView {
         }
     }
 
+    /// Where the robot has to face at the start of the line, in radians to the right of "up".
+    var startHeading: CGFloat = 0 {
+        didSet { setNeedsDisplay() }
+    }
+
     /// The line in drawing order, as fractions of the grid with y pointing down. Empty until the user has drawn.
     private(set) var stroke: [CGPoint] = []
     private var undoStates: [[CGPoint]] = []
@@ -27,8 +32,11 @@ class DrawingCanvasView: UIView {
     private var robot: (point: CGPoint, heading: CGFloat)?
 
     private static let gridCells = 8
-    private static let cornerRadius: CGFloat = 12
+    static let cornerRadius: CGFloat = 12
+    private static let gridLineAlpha: CGFloat = 0.55
     private static let lineWidth: CGFloat = 4
+    /// White around the line and the dots, to see them on any camera image.
+    private static let outline: CGFloat = 2
     private static let dotRadius: CGFloat = 7
     private static let robotSize: CGFloat = 12
     /// Shorter strokes, as fractions of the grid, are accidental touches.
@@ -47,7 +55,8 @@ class DrawingCanvasView: UIView {
     }
 
     private func setup() {
-        backgroundColor = .white
+        backgroundColor = .clear
+        isOpaque = false
         layer.cornerRadius = DrawingCanvasView.cornerRadius
         layer.borderWidth = 2
         layer.borderColor = Colors.drawingGrid.cgColor
@@ -174,26 +183,28 @@ class DrawingCanvasView: UIView {
         }
         drawGrid(in: context)
         if !currentStroke.isEmpty {
-            strokeLine(currentStroke, color: Colors.drawingBlue, width: DrawingCanvasView.lineWidth, in: context)
+            outlinedLine(currentStroke, in: context)
         } else if let start = stroke.first, let end = stroke.last {
-            strokeLine(stroke, color: Colors.drawingBlue, width: DrawingCanvasView.lineWidth, in: context)
+            outlinedLine(stroke, in: context)
             dot(at: toView(end), color: Colors.drawingEnd, in: context)
             dot(at: toView(start), color: Colors.drawingStart, in: context)
             if robot == nil {
-                // The direction the robot has to face.
+                // The direction the robot has to face. It is on top of the line, so it needs an outline too.
                 let radius = DrawingCanvasView.dotRadius
                 let start = toView(start)
-                arrow(at: CGPoint(x: start.x, y: start.y - 3 * radius), heading: 0, size: radius, color: Colors.drawingStart, in: context)
+                let tip = CGPoint(x: start.x + 3 * radius * sin(startHeading), y: start.y - 3 * radius * cos(startHeading))
+                arrow(at: tip, heading: startHeading, size: 1.6 * radius, color: .white, in: context)
+                arrow(at: tip, heading: startHeading, size: radius, color: Colors.drawingStart, in: context)
             }
         }
         if let robot = robot {
             strokeLine(trail, color: Colors.drawingTrail, width: DrawingCanvasView.lineWidth / 2, in: context)
-            arrow(at: toView(robot.point), heading: robot.heading, size: DrawingCanvasView.robotSize, color: .systemOrange, in: context)
+            arrow(at: toView(robot.point), heading: robot.heading, size: DrawingCanvasView.robotSize, color: Colors.drawingArrow, in: context)
         }
     }
 
     private func drawGrid(in context: CGContext) {
-        context.setStrokeColor(Colors.drawingGrid.cgColor)
+        context.setStrokeColor(UIColor.white.withAlphaComponent(DrawingCanvasView.gridLineAlpha).cgColor)
         context.setLineWidth(1)
         for i in 1..<DrawingCanvasView.gridCells {
             let fraction = CGFloat(i) / CGFloat(DrawingCanvasView.gridCells)
@@ -203,6 +214,12 @@ class DrawingCanvasView: UIView {
             context.addLine(to: CGPoint(x: bounds.width, y: fraction * bounds.height))
         }
         context.strokePath()
+    }
+
+    private func outlinedLine(_ points: [CGPoint], in context: CGContext) {
+        let width = DrawingCanvasView.lineWidth
+        strokeLine(points, color: .white, width: width + 2 * DrawingCanvasView.outline, in: context)
+        strokeLine(points, color: Colors.drawingBlue, width: width, in: context)
     }
 
     private func strokeLine(_ points: [CGPoint], color: UIColor, width: CGFloat, in context: CGContext) {
@@ -219,8 +236,10 @@ class DrawingCanvasView: UIView {
 
     private func dot(at p: CGPoint, color: UIColor, in context: CGContext) {
         let radius = DrawingCanvasView.dotRadius
-        context.setFillColor(color.cgColor)
-        context.fillEllipse(in: CGRect(x: p.x - radius, y: p.y - radius, width: 2 * radius, height: 2 * radius))
+        for (radius, color) in [(radius + DrawingCanvasView.outline, UIColor.white), (radius, color)] {
+            context.setFillColor(color.cgColor)
+            context.fillEllipse(in: CGRect(x: p.x - radius, y: p.y - radius, width: 2 * radius, height: 2 * radius))
+        }
     }
 
     private func arrow(at p: CGPoint, heading: CGFloat, size: CGFloat, color: UIColor, in context: CGContext) {

@@ -307,7 +307,7 @@ class ArrivalCheckTests: XCTestCase {
     }
 }
 
-/// The same tests as PathPlannerTest and PathFollowerTest in the Android app.
+/// The same tests as PathPlannerTest, PathFollowerTest and StartFrameTest in the Android app.
 class DrawingTests: XCTestCase {
     // MARK: Planning
 
@@ -331,7 +331,33 @@ class DrawingTests: XCTestCase {
         XCTAssertTrue(PathPlanner.plan([], areaSize: 1).isEmpty)
     }
 
+    func testRobotFacesWhereTheLineStarts() {
+        XCTAssertEqual(startDegrees(stroke((0.5, 0.5), (0.5, 0.1))), 0, accuracy: 0.1)
+        XCTAssertEqual(startDegrees(stroke((0.5, 0.5), (0.9, 0.5))), 90, accuracy: 0.1)
+        XCTAssertEqual(startDegrees(stroke((0.5, 0.5), (0.1, 0.5))), -90, accuracy: 0.1)
+        XCTAssertEqual(abs(startDegrees(stroke((0.5, 0.5), (0.5, 0.9)))), 180, accuracy: 0.1)
+        XCTAssertEqual(startDegrees([]), 0)
+        // Only two points for the first part, like in a fast stroke.
+        let fast = [CGPoint(x: 0.1, y: 0.6), CGPoint(x: 0.4, y: 0.6), CGPoint(x: 0.4, y: 0.1)]
+        XCTAssertEqual(startDegrees(fast), 90, accuracy: 0.1)
+        let shaky = stroke((0.5, 0.8), (0.51, 0.8), (0.51, 0.3))
+        XCTAssertEqual(startDegrees(shaky), 0, accuracy: 10)
+    }
+
+    private func startDegrees(_ stroke: [CGPoint]) -> Float {
+        PathPlanner.startHeading(stroke, areaSize: 1) * 180 / .pi
+    }
+
     // MARK: Following
+
+    func testFacingAlongTheLineDrivesStraightOff() {
+        for end in [SIMD2<Float>(0, 1), SIMD2<Float>(1, 0), SIMD2<Float>(-1, 0), SIMD2<Float>(0, -1)] {
+            var follower = PathFollower(waypoints: [end], maxSpeed: 0.6)
+            let control = follower.update(position: SIMD2<Float>(0, 0), heading: atan2(end.x, end.y))
+            XCTAssertGreaterThan(control.left, 0)
+            XCTAssertEqual(control.left, control.right, accuracy: 1e-3)
+        }
+    }
 
     func testTargetStraightAheadDrivesStraightAtMaxSpeed() {
         var follower = PathFollower(waypoints: [SIMD2<Float>(0, 1)], maxSpeed: 0.75)
@@ -341,41 +367,95 @@ class DrawingTests: XCTestCase {
     }
 
     func testTargetToTheRightLeftWheelFaster() {
-        var follower = PathFollower(waypoints: [SIMD2<Float>(1, 1)])
+        var follower = PathFollower(waypoints: [SIMD2<Float>(1, 1)], maxSpeed: 0.6)
         let control = follower.update(position: SIMD2<Float>(0, 0), heading: 0)
         XCTAssertGreaterThan(control.left, control.right)
     }
 
     func testTargetBehindRotatesInPlace() {
-        var follower = PathFollower(waypoints: [SIMD2<Float>(0.2, -1)])
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0.2, -1)], maxSpeed: 0.6)
         let control = follower.update(position: SIMD2<Float>(0, 0), heading: 0)
         XCTAssertGreaterThan(control.left, 0)
         XCTAssertEqual(control.left, -control.right, accuracy: 1e-4)
     }
 
     func testReachingTheLastWaypointFinishesAndStops() {
-        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 1)])
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 1)], maxSpeed: 0.6)
         XCTAssertEqual(follower.update(position: SIMD2<Float>(0, 0.97), heading: 0), .stop)
         XCTAssertEqual(follower.status, .finished)
         XCTAssertEqual(follower.update(position: SIMD2<Float>(0, 0), heading: 0), .stop)
     }
 
     func testDrivingAwayFromTheTargetIsOffCourse() {
-        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 2)])
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 2)], maxSpeed: 0.6)
         _ = follower.update(position: SIMD2<Float>(0, 1), heading: 0)
         XCTAssertEqual(follower.update(position: SIMD2<Float>(0, 0.5), heading: 0), .stop)
         XCTAssertEqual(follower.status, .offCourse)
     }
 
     func testStuckRobotIsPushedHarder() {
-        var follower = PathFollower(waypoints: [SIMD2<Float>(0.2, -1)])
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0.2, -1)], maxSpeed: 0.6)
         let first = follower.update(position: SIMD2<Float>(0, 0), heading: 0).left
         var last: Float = 0
-        for _ in 0..<100 {
+        for _ in 0..<60 {
             last = follower.update(position: SIMD2<Float>(0, 0), heading: 0).left
         }
         XCTAssertGreaterThan(last, first + 0.2)
         XCTAssertLessThanOrEqual(last, 1)
+    }
+
+    func testNeverMovingIsStuck() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 1)], maxSpeed: 0.6)
+        XCTAssertEqual(updateInPlace(&follower, times: 150), .stop)
+        XCTAssertEqual(follower.status, .stuck)
+    }
+
+    func testSpinningAroundWithoutProgressIsStuck() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 1)], maxSpeed: 0.6)
+        for i in 0..<310 {
+            _ = follower.update(position: SIMD2<Float>(0, 0), heading: 0.1 * Float(i))
+        }
+        XCTAssertEqual(follower.status, .stuck)
+    }
+
+    func testPausingDoesNotCountAsStuck() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 1)], maxSpeed: 0.6)
+        for _ in 0..<5 {
+            _ = updateInPlace(&follower, times: 50)
+            follower.resume()
+        }
+        XCTAssertEqual(follower.status, .following)
+    }
+
+    func testHardTurnDoesNotMakeDrivingFaster() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, -1)], maxSpeed: 0.4)
+        XCTAssertGreaterThan(abs(updateInPlace(&follower, times: 60).left), 0.6)
+        XCTAssertEqual(follower.update(position: SIMD2<Float>(0, 0), heading: .pi).left, 0.4, accuracy: 1e-3)
+    }
+
+    func testSlowRobotKeepsTheChosenSpeed() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 3)], maxSpeed: 0.4)
+        // 4 cm/s
+        for i in 0..<600 {
+            let control = follower.update(position: SIMD2<Float>(0, 0.04 * Float(i) / 30), heading: 0)
+            XCTAssertEqual(control.left, 0.4, accuracy: 1e-3)
+        }
+    }
+
+    func testFarFromTheLineIsOffCourse() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 3)], maxSpeed: 0.6)
+        _ = follower.update(position: SIMD2<Float>(0, 0), heading: 0)
+        // Still getting closer to the end, but 35 cm beside the line.
+        _ = follower.update(position: SIMD2<Float>(0.35, 1.5), heading: 0)
+        XCTAssertEqual(follower.status, .offCourse)
+    }
+
+    private func updateInPlace(_ follower: inout PathFollower, times: Int) -> DriveControl {
+        var control = DriveControl.stop
+        for _ in 0..<times {
+            control = follower.update(position: SIMD2<Float>(0, 0), heading: 0)
+        }
+        return control
     }
 
     func testMotorCommandIsLimitedLikeInAndroidsNormalSpeedMode() {
@@ -409,7 +489,7 @@ class DrawingTests: XCTestCase {
     func testPoseIsRelativeToTheStart() {
         // Starts looking along +x, then drives 1 m that way and 0.5 m to its right, and turns right.
         let along = simd_quatf(angle: -.pi / 2, axis: simd_float3(0, 1, 0))
-        let start = StartPose(position: simd_float3(3, 0.2, 5), orientation: along)
+        let start = StartPose(position: simd_float3(3, 0.2, 5), orientation: along, startHeading: 0)
         let turned = simd_quatf(angle: -.pi / 2 - 0.3, axis: simd_float3(0, 1, 0))
         // A phone in portrait instead of landscape is only rolled around its viewing direction.
         for roll in [Float(0), .pi / 2] {
@@ -420,7 +500,35 @@ class DrawingTests: XCTestCase {
         }
     }
 
+    func testRobotStartsInTheDirectionOfTheLine() {
+        // Half a meter straight ahead, along ARKit's -z.
+        let orientation = simd_quatf(angle: 0, axis: simd_float3(0, 1, 0))
+        for line in [Float(0), .pi / 2, .pi, -.pi / 2, 0.5] {
+            let start = StartPose(position: simd_float3(1, 0.2, 2), orientation: orientation, startHeading: line)
+            let (position, heading) = start.relative(position: simd_float3(1, 0.2, 1.5), orientation: orientation)
+            XCTAssertLessThan(simd_distance(position, 0.5 * SIMD2<Float>(sin(line), cos(line))), 1e-4)
+            XCTAssertEqual(cos(heading - line), 1, accuracy: 1e-4)
+        }
+    }
+
     // MARK: Canvas
+
+    func testSizeWheelKeepsToItsSizes() {
+        let wheel = SizeWheelView()
+        // Nothing saved yet.
+        wheel.setSize(0)
+        XCTAssertEqual(wheel.size, 1)
+        var changes = 0
+        wheel.onSizeChanged = { changes += 1 }
+        for _ in 0..<4 {
+            wheel.accessibilityIncrement()
+        }
+        XCTAssertEqual(wheel.size, 3)
+        XCTAssertEqual(changes, 2)
+        wheel.isEnabled = false
+        wheel.accessibilityDecrement()
+        XCTAssertEqual(wheel.size, 3)
+    }
 
     func testCanvasHistory() {
         let canvas = DrawingCanvasView()

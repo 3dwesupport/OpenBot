@@ -1,6 +1,6 @@
 //
 // Draw & Drive: plans the path through a drawn line and steers the robot along it.
-// This is the same logic, with the same numbers, as PathPlanner and PathFollower in the Android app.
+// This is the same logic, with the same numbers, as PathPlanner, PathFollower and StartFrame in the Android app.
 // Change both together.
 //
 
@@ -14,6 +14,30 @@ enum PathPlanner {
     static let simplifyTolerance: Float = 0.02
     /// Anything shorter (meters) is a tap, not a drawing.
     static let minPathLength: Float = 0.2
+    /// The start direction is taken from this much (meters) of the line, so a shaky start doesn't matter.
+    static let startDirectionLength: Float = 0.1
+
+    /// The direction the line starts in, which is where the robot has to face.
+    ///
+    /// - Returns: radians to the right of screen up
+    static func startHeading(_ stroke: [CGPoint], areaSize: Float) -> Float {
+        guard let origin = stroke.first else {
+            return 0
+        }
+        var ahead = origin
+        var remaining = CGFloat(startDirectionLength / areaSize)
+        for next in stroke.dropFirst() where remaining > 0 {
+            let step = hypot(next.x - ahead.x, next.y - ahead.y)
+            guard step > 0 else {
+                continue
+            }
+            // Fast strokes have few points, so stop in between them.
+            let t = min(1, remaining / step)
+            ahead = CGPoint(x: ahead.x + t * (next.x - ahead.x), y: ahead.y + t * (next.y - ahead.y))
+            remaining -= step
+        }
+        return Float(atan2(ahead.x - origin.x, origin.y - ahead.y))
+    }
 
     /// - Parameters:
     ///   - stroke: points as fractions of the grid, y pointing down, in drawing order
@@ -91,15 +115,14 @@ struct DriveControl: Equatable {
 
 /// Steers the robot through a list of waypoints, one after the other.
 ///
-/// Positions are in meters in the frame the robot started in: x to the right, y forward. Heading is in radians,
+/// Positions are in meters from the start of the line, as on the drawing: x to the right, y up. Heading is in radians,
 /// 0 along y and growing towards x. Expects about 30 updates a second.
 struct PathFollower {
     enum Status {
-        case following, finished, offCourse
+        case following, finished, offCourse, stuck
     }
 
     // Control values are fractions of the full motor command (255).
-    static let defaultMaxSpeed: Float = 0.6
     /// Below this the motors only hum.
     private static let minSpeed: Float = 0.4
     private static let turnGain: Float = 0.6
@@ -113,16 +136,23 @@ struct PathFollower {
     private static let cornerAngle: Float = 0.6
     private static let cornerRadius: Float = 0.05
     private static let slowDownDistance: Float = 0.3
-    /// Getting this much further from a waypoint than the closest approach means the robot is lost.
+    /// This far from the line, or this much further from a waypoint than the closest approach, means the robot is lost.
     private static let offCourseDistance: Float = 0.3
 
     // Turning in place and starting off need more torque than driving, and how much more depends on the floor and
     // the battery. If the robot hasn't moved over a window of updates, push harder.
-    private static let stallWindowUpdates = 10
-    private static let stallMinMove: Float = 0.01
-    private static let stallMinTurn: Float = 0.05
-    private static let boostStep: Float = 0.05
+    private static let stallWindowUpdates = 5
+    /// The robot needs a moment to react to a new kind of movement.
+    private static let reactionUpdates = 10
+    private static let stallMinMove: Float = 0.005
+    private static let stallMinTurn: Float = 0.025
+    private static let boostStep: Float = 0.07
     private static let maxBoost: Float = 0.4
+
+    // At 30 updates per second: 3 s without any movement, or 10 s without getting closer.
+    private static let stuckUpdates = 90
+    private static let noProgressUpdates = 300
+    private static let minProgress: Float = 0.01
 
     private let waypoints: [SIMD2<Float>]
     private let maxSpeed: Float
@@ -135,13 +165,20 @@ struct PathFollower {
 
     private var windowPosition = SIMD2<Float>(0, 0)
     private var windowHeading: Float = 0
-    private var windowUpdates = 0
-    private var boost: Float = 0
+    private var windowUpdates = -PathFollower.reactionUpdates
+    private var stalledUpdates = 0
+    private var isTurning = false
+    // Kept apart, so a hard turn doesn't make the robot drive faster than the user chose.
+    private var turnBoost: Float = 0
+    private var driveBoost: Float = 0
+
+    private var progressDistance = Float.greatestFiniteMagnitude
+    private var updatesWithoutProgress = 0
 
     /// - Parameters:
     ///   - waypoints: in meters from the robot's start, as returned by `PathPlanner`; must not be empty
     ///   - maxSpeed: as a fraction of the full motor command
-    init(waypoints: [SIMD2<Float>], maxSpeed: Float = PathFollower.defaultMaxSpeed) {
+    init(waypoints: [SIMD2<Float>], maxSpeed: Float) {
         precondition(!waypoints.isEmpty, "No waypoints to follow")
         self.waypoints = waypoints
         self.maxSpeed = maxSpeed
@@ -152,7 +189,13 @@ struct PathFollower {
         }
     }
 
-    /// The control to apply now; stops once the path is finished or the robot is off course.
+    /// Call after the robot was paused, so the pause doesn't count as being stuck.
+    mutating func resume() {
+        restartStallCheck()
+        stalledUpdates = 0
+    }
+
+    /// The control to apply now; stops once the path is finished, or the robot is lost or stuck.
     mutating func update(position: SIMD2<Float>, heading: Float) -> DriveControl {
         guard status == .following else {
             return .stop
@@ -164,19 +207,39 @@ struct PathFollower {
                 return .stop
             }
             closestDistance = .greatestFiniteMagnitude
+            progressDistance = .greatestFiniteMagnitude
         }
 
         let target = waypoints[targetIndex]
         let distance = simd_distance(position, target)
         closestDistance = min(closestDistance, distance)
-        if distance > closestDistance + PathFollower.offCourseDistance {
+        if distance > closestDistance + PathFollower.offCourseDistance || distanceToLine(position) > PathFollower.offCourseDistance {
             status = .offCourse
             return .stop
         }
 
-        trackStall(position: position, heading: heading)
         let bearing = atan2(target.x - position.x, target.y - position.y)
-        return steer(headingError: PathFollower.normalizeAngle(bearing - heading), distance: distance)
+        let headingError = PathFollower.normalizeAngle(bearing - heading)
+        let wasTurning = isTurning
+        isTurning = abs(headingError) > PathFollower.turnInPlaceAngle
+        if isTurning != wasTurning {
+            restartStallCheck()
+        }
+        trackStall(position: position, heading: heading)
+        trackProgress(distance: distance)
+        if stalledUpdates >= PathFollower.stuckUpdates || updatesWithoutProgress >= PathFollower.noProgressUpdates {
+            status = .stuck
+            return .stop
+        }
+        return steer(headingError: headingError, distance: distance)
+    }
+
+    /// Distance to the part of the line the robot is driving along now.
+    private func distanceToLine(_ position: SIMD2<Float>) -> Float {
+        let start = targetIndex == 0 ? SIMD2<Float>(0, 0) : waypoints[targetIndex - 1]
+        let direction = segmentDirections[targetIndex]
+        let along = max(0, min(simd_distance(start, waypoints[targetIndex]), simd_dot(position - start, direction)))
+        return simd_distance(position, start + along * direction)
     }
 
     /// Close enough, or already past the waypoint along the segment leading to it.
@@ -186,27 +249,56 @@ struct PathFollower {
         return simd_distance(position, target) < radius || simd_dot(target - position, segmentDirections[targetIndex]) < 0
     }
 
+    private mutating func restartStallCheck() {
+        windowUpdates = -PathFollower.reactionUpdates
+    }
+
     private mutating func trackStall(position: SIMD2<Float>, heading: Float) {
         windowUpdates += 1
+        if windowUpdates <= 0 {
+            startStallWindow(position: position, heading: heading)
+            return
+        }
         guard windowUpdates >= PathFollower.stallWindowUpdates else {
             return
         }
         let moved = simd_distance(position, windowPosition)
         let turned = abs(PathFollower.normalizeAngle(heading - windowHeading))
         if moved < PathFollower.stallMinMove && turned < PathFollower.stallMinTurn {
-            boost = min(PathFollower.maxBoost, boost + PathFollower.boostStep)
+            stalledUpdates += PathFollower.stallWindowUpdates
+            if isTurning {
+                turnBoost = min(PathFollower.maxBoost, turnBoost + PathFollower.boostStep)
+            } else {
+                driveBoost = min(PathFollower.maxBoost, driveBoost + PathFollower.boostStep)
+            }
+        } else {
+            stalledUpdates = 0
         }
+        startStallWindow(position: position, heading: heading)
+        windowUpdates = 0
+    }
+
+    private mutating func startStallWindow(position: SIMD2<Float>, heading: Float) {
         windowPosition = position
         windowHeading = heading
-        windowUpdates = 0
+    }
+
+    /// Moving is not enough: the robot could be spinning around or driving in circles.
+    private mutating func trackProgress(distance: Float) {
+        if distance < progressDistance - PathFollower.minProgress {
+            progressDistance = distance
+            updatesWithoutProgress = 0
+        } else {
+            updatesWithoutProgress += 1
+        }
     }
 
     private func steer(headingError: Float, distance: Float) -> DriveControl {
         let turn = max(-PathFollower.maxTurn, min(PathFollower.maxTurn, PathFollower.turnGain * headingError))
         let misalignment = abs(headingError)
 
-        if misalignment > PathFollower.turnInPlaceAngle {
-            let rotation = max(PathFollower.minTurnInPlace + boost, abs(turn)) * (headingError < 0 ? -1 : 1)
+        if isTurning {
+            let rotation = max(PathFollower.minTurnInPlace + turnBoost, abs(turn)) * (headingError < 0 ? -1 : 1)
             return DriveControl(left: rotation, right: -rotation)
         }
 
@@ -214,7 +306,7 @@ struct PathFollower {
         if slowApproach[targetIndex] {
             speed = min(speed, maxSpeed * distance / PathFollower.slowDownDistance)
         }
-        speed = max(speed, PathFollower.minSpeed + boost)
+        speed = max(speed, PathFollower.minSpeed + driveBoost)
         return DriveControl(left: speed + turn, right: speed - turn)
     }
 
@@ -239,23 +331,26 @@ struct PathFollower {
     }
 }
 
-/// Where the robot was when it started. Turns ARKit camera poses into the frame `PathFollower` works in.
+/// Turns ARKit camera poses into positions on the drawing. The robot starts in the direction the line starts in.
 struct StartPose {
     private let point: SIMD2<Float>
-    private let forward: SIMD2<Float>
+    /// Up on the drawing, as a direction on the floor.
+    private let up: SIMD2<Float>
 
-    init(position: simd_float3, orientation: simd_quatf) {
+    /// - Parameter startHeading: where the robot faces on the drawing, in radians to the right of up
+    init(position: simd_float3, orientation: simd_quatf, startHeading: Float) {
         point = StartPose.floorPoint(position)
-        forward = StartPose.floorForward(orientation)
+        let forward = StartPose.floorForward(orientation)
+        up = cos(startHeading) * forward + sin(startHeading) * SIMD2<Float>(forward.y, -forward.x)
     }
 
-    /// Meters to the right and forward of the start, and radians to the right of the start's direction.
+    /// Meters to the right and up from the start of the line, and radians to the right of up.
     func relative(position: simd_float3, orientation: simd_quatf) -> (position: SIMD2<Float>, heading: Float) {
-        let right = SIMD2<Float>(-forward.y, forward.x)
+        let right = SIMD2<Float>(-up.y, up.x)
         let moved = StartPose.floorPoint(position) - point
         let direction = StartPose.floorForward(orientation)
-        return (SIMD2<Float>(simd_dot(moved, right), simd_dot(moved, forward)),
-                atan2(simd_dot(direction, right), simd_dot(direction, forward)))
+        return (SIMD2<Float>(simd_dot(moved, right), simd_dot(moved, up)),
+                atan2(simd_dot(direction, right), simd_dot(direction, up)))
     }
 
     /// Floor positions are (x, z) of ARKit world coordinates, in meters.

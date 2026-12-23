@@ -203,7 +203,7 @@
 /* Drawing Robot */
 "drawingRobot" = "ड्रॉ और ड्राइव";
 "drawingRobotHint" = "अपने रोबोट के लिए रास्ता बनाएँ";
-"drawingRobotReady" = "रोबोट को रेखा की शुरुआत पर ऊपर की ओर मुँह करके रखें, फिर स्टार्ट दबाएँ।";
+"drawingRobotReady" = "रोबोट को रेखा की शुरुआत पर हरे तीर की दिशा में मुँह करके रखें, फिर स्टार्ट दबाएँ।";
 "drawingRobotTooShort" = "यह रेखा बहुत छोटी है। लंबी रेखा खींचें।";
 "drawingRobotNotConnected" = "पहले रोबोट कनेक्ट करें।";
 "drawingRobotWaitTracking" = "अभी ट्रैकिंग नहीं हो रही है। फ़ोन को धीरे-धीरे हिलाएँ और फिर कोशिश करें।";
@@ -211,12 +211,13 @@
 "drawingRobotDriving" = "रोबोट रेखा बना रहा है। रद्द करने के लिए स्टॉप दबाएँ।";
 "drawingRobotDone" = "हो गया। दोबारा बनाने के लिए स्टार्ट दबाएँ, या नई रेखा खींचें।";
 "drawingRobotOffCourse" = "रोबोट रास्ते से भटक गया और उसे रोक दिया गया।";
+"drawingRobotStuck" = "रोबोट अटक गया और उसे रोक दिया गया।";
 "drawingRobotStart" = "रोबोट शुरू करें";
 "drawingRobotBack" = "वापस";
 "drawingRobotUndo" = "पूर्ववत करें";
 "drawingRobotRedo" = "फिर से करें";
 "drawingRobotClear" = "मिटाएँ";
-"drawingRobotPathSize" = "आकार";
+"drawingRobotGridSize" = "ग्रिड का आकार";
 "drawingRobotSize" = "%1$d × %1$d मी";
 "drawingRobotSpeed" = "रोबोट की गति";
 
