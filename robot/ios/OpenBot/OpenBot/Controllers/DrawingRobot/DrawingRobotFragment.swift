@@ -64,6 +64,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
     private var isRunning = false
     private var follower: PathFollower?
     private var startPose: StartPose?
+    private var jumpFilter = JumpFilter()
     private var lastUpdate: TimeInterval = 0
     /// When the position was lost during this run.
     private var trackingLimitedSince: TimeInterval?
@@ -413,6 +414,10 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
             // Otherwise the robot would suddenly drive on after a reconnect.
             finishRun(Strings.drawingRobotNotConnected)
         }
+        if isBluetoothConnected && !isRunning {
+            // The robot answers with its type, which decides how it steers.
+            bluetooth.sendData(payload: "f\n")
+        }
     }
 
     private func updateButtons() {
@@ -506,7 +511,9 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
         }
         // The drawing starts where the robot is now, and the line starts straight ahead of it.
         startPose = StartPose(position: pose.position, orientation: pose.orientation, startHeading: startHeading)
-        follower = PathFollower(waypoints: plannedPath, maxSpeed: speedPercent / 100)
+        follower = PathFollower(waypoints: plannedPath, maxSpeed: speedPercent / 100,
+                                carSteering: bluetooth.robotInfo.hasPrefix("fRC_CAR:"))
+        jumpFilter = JumpFilter()
 
         isRunning = true
         trackingLimitedSince = nil
@@ -598,6 +605,7 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
             if trackingLimitedSince != nil {
                 trackingLimitedSince = nil
                 follower?.resume()
+                jumpFilter.resume()
             }
         case .limited:
             // Without a position the robot must not drive, but a fast turn often loses it only briefly.
@@ -613,7 +621,8 @@ class DrawingRobotFragment: UIViewController, ARSessionDelegate {
             return
         }
 
-        let (robot, heading) = startPose.relative(position: position, orientation: orientation)
+        let (measured, heading) = startPose.relative(position: position, orientation: orientation)
+        let robot = jumpFilter.filter(measured, time: time)
         guard let control = follower?.update(position: robot, heading: heading), let status = follower?.status else {
             return
         }

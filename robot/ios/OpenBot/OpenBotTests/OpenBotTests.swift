@@ -307,7 +307,7 @@ class ArrivalCheckTests: XCTestCase {
     }
 }
 
-/// The same tests as PathPlannerTest, PathFollowerTest and StartFrameTest in the Android app.
+/// The same tests as PathPlannerTest, PathFollowerTest, JumpFilterTest and StartFrameTest in the Android app.
 class DrawingTests: XCTestCase {
     // MARK: Planning
 
@@ -470,23 +470,89 @@ class DrawingTests: XCTestCase {
     }
 
     func testDriveShapes() {
-        let circle = stride(from: 0.0, through: 360, by: 3).map { degrees -> CGPoint in
-            let angle = degrees * .pi / 180
-            return CGPoint(x: 0.5 + 0.3 * cos(angle), y: 0.5 + 0.3 * sin(angle))
-        }
         let shapes = [
             "L": stroke((0.2, 0.8), (0.2, 0.2), (0.8, 0.2)),
-            "square": stroke((0.2, 0.8), (0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)),
-            "triangle": stroke((0.2, 0.8), (0.8, 0.8), (0.5, 0.2), (0.2, 0.8)),
+            "square": square,
+            "triangle": triangle,
             "zigzag": stroke((0.3, 0.9), (0.7, 0.7), (0.3, 0.5), (0.7, 0.3), (0.3, 0.1)),
             "backwards": stroke((0.2, 0.2), (0.2, 0.8), (0.8, 0.8)),
             "circle": circle,
         ]
-        for (name, stroke) in shapes {
-            for speed in [Float(0.4), 0.6, 0.75] {
-                assertDrawn(stroke, maxSpeed: speed, "\(name) \(speed)")
+        // Slow wheels are dragged along by the others, and the wheels slip in turns.
+        let robots = [
+            ("TT", SimulatedRobot(minPower: 0.3, slip: 1.5, track: 0.15), Float(0.1)),
+            ("520", SimulatedRobot(minPower: 0.48, slip: 1.5, track: 0.15), Float(0.1)),
+            ("big", SimulatedRobot(minPower: 0.3, slip: 1.8, track: 0.35), Float(0.2)),
+            ("hardly starts turning", SimulatedRobot(minPower: 0, slip: 1, track: 0.15, hasFriction: true), Float(0.2)),
+        ]
+        for (robotName, robot, tolerance) in robots {
+            for (name, stroke) in shapes {
+                for speed in [Float(0.4), 0.6, 0.7, 0.75] {
+                    assertDrawn(stroke, maxSpeed: speed, robot: robot, tolerance: tolerance, "\(robotName) \(name) \(speed)")
+                }
             }
         }
+    }
+
+    func testCarSteeringNeverTurnsOnTheSpot() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0.2, -1)], maxSpeed: 0.6, carSteering: true)
+        let control = follower.update(position: SIMD2<Float>(0, 0), heading: 0)
+        XCTAssertGreaterThan(control.left, control.right)
+        XCTAssertGreaterThan(control.right, 0)
+    }
+
+    func testCarSteeringFollowsCornersAndCircles() {
+        let robot = SimulatedRobot(minPower: 0.15, slip: 1, track: 0.2, carSteering: true)
+        for stroke in [square, circle] {
+            for speed in [Float(0.4), 0.6, 0.75] {
+                assertDrawn(stroke, maxSpeed: speed, robot: robot, tolerance: 0.2, "car \(speed)")
+            }
+        }
+    }
+
+    // MARK: Jumps of the camera position
+
+    func testTrackingJumpDoesNotFinish() {
+        var follower = PathFollower(waypoints: [SIMD2<Float>(0, 3)], maxSpeed: 0.6)
+        _ = follower.update(position: SIMD2<Float>(0, 0), heading: 0)
+        _ = follower.update(position: SIMD2<Float>(0, 1.5), heading: 0)
+        XCTAssertEqual(follower.status, .following)
+    }
+
+    func testNormalDrivingIsNotChanged() {
+        let positions = (0..<100).map { SIMD2<Float>(0.01, 0.03) * Float($0) }
+        XCTAssertLessThan(simd_distance(filtered(positions).last!, positions.last!), 1e-4)
+    }
+
+    func testJumpIsTakenOutAndDrivingGoesOn() {
+        // Away, a bit further, and back.
+        let seen = filtered([SIMD2<Float>(0, 1), SIMD2<Float>(-0.5, 0.4), SIMD2<Float>(-0.5, 0.42), SIMD2<Float>(0, 1.02)])
+        for (position, y) in zip(seen, [Float(1), 1, 1.02, 1.02]) {
+            XCTAssertLessThan(simd_distance(position, SIMD2<Float>(0, y)), 1e-4)
+        }
+    }
+
+    func testLongGapBetweenFramesIsNotAJump() {
+        var filter = JumpFilter()
+        _ = filter.filter(SIMD2<Float>(0, 0), time: 0)
+        XCTAssertEqual(filter.filter(SIMD2<Float>(0, 0.3), time: 0.33).y, 0.3, accuracy: 1e-4)
+    }
+
+    func testCarriedAwayIsStillSeen() {
+        XCTAssertEqual(filtered((0...10).map { SIMD2<Float>(0.2 * Float($0), 0) }).last!.x, 1.8, accuracy: 0.01)
+    }
+
+    func testAfterLosingThePositionTheNewOneCounts() {
+        var filter = JumpFilter()
+        _ = filter.filter(SIMD2<Float>(0, 0), time: 0)
+        filter.resume()
+        XCTAssertEqual(filter.filter(SIMD2<Float>(0.5, 0), time: 0.033).x, 0.5, accuracy: 1e-4)
+    }
+
+    /// One position per camera frame.
+    private func filtered(_ positions: [SIMD2<Float>]) -> [SIMD2<Float>] {
+        var filter = JumpFilter()
+        return positions.enumerated().map { filter.filter($0.element, time: Double($0.offset) * 0.033) }
     }
 
     // MARK: ARKit poses
@@ -587,22 +653,30 @@ class DrawingTests: XCTestCase {
         return points
     }
 
-    /// Drives the stroke with a simulated robot at 30 Hz: full control is 0.6 m/s, or 3 rad/s of rotation. Like a
-    /// real one on a rough floor, a wheel given less than a stiff 0.55 doesn't move at all.
-    private func assertDrawn(_ stroke: [CGPoint], maxSpeed: Float, _ name: String) {
+    private var square: [CGPoint] { stroke((0, 1), (0, 0), (1, 0), (1, 1), (0, 1)) }
+    private var triangle: [CGPoint] { stroke((0, 1), (1, 1), (0.5, 0), (0, 1)) }
+    private var circle: [CGPoint] {
+        stride(from: 0.0, through: 360, by: 3).map { degrees -> CGPoint in
+            let angle = degrees * .pi / 180
+            return CGPoint(x: 0.6 - 0.6 * cos(angle), y: 0.6 - 0.6 * sin(angle))
+        }
+    }
+
+    /// Plans the stroke, drives it and checks the result.
+    private func assertDrawn(_ stroke: [CGPoint], maxSpeed: Float, robot: SimulatedRobot, tolerance: Float, _ name: String) {
         let waypoints = PathPlanner.plan(stroke, areaSize: 1)
-        var follower = PathFollower(waypoints: waypoints, maxSpeed: maxSpeed)
-        var position = SIMD2<Float>(0, 0), heading: Float = 0, worst: Float = 0
+        var follower = PathFollower(waypoints: waypoints, maxSpeed: maxSpeed, carSteering: robot.carSteering)
+        var robot = robot
+        robot.start(heading: PathPlanner.startHeading(stroke, areaSize: 1))
+        var worst: Float = 0
         for _ in 0..<3000 where follower.status == .following {
-            let control = follower.update(position: position, heading: heading)
-            let left = abs(control.left) < 0.55 ? 0 : control.left, right = abs(control.right) < 0.55 ? 0 : control.right
-            heading += (left - right) / 2 * 3 / 30
-            position += SIMD2<Float>(sin(heading), cos(heading)) * ((left + right) / 2 * 0.6 / 30)
-            worst = max(worst, distance(from: position, to: waypoints))
+            let seen = robot.seenPose()
+            robot.apply(follower.update(position: seen.position, heading: seen.heading))
+            worst = max(worst, distance(from: robot.position, to: waypoints))
         }
         XCTAssertEqual(follower.status, .finished, name)
-        XCTAssertLessThan(simd_distance(position, waypoints.last!), 0.12, name)
-        XCTAssertLessThan(worst, 0.15, name)
+        XCTAssertLessThan(simd_distance(robot.position, waypoints.last!), 0.12, name)
+        XCTAssertLessThan(worst, tolerance, name)
     }
 
     private func distance(from point: SIMD2<Float>, to waypoints: [SIMD2<Float>]) -> Float {
@@ -611,5 +685,93 @@ class DrawingTests: XCTestCase {
             let t = max(0, min(1, simd_dot(point - a, d) / simd_length_squared(d)))
             return simd_distance(point, a + t * d)
         }.min()!
+    }
+}
+
+/// A robot with motor lag, a camera delay, dragged wheels and slip, at 30 Hz. The same as in PathFollowerTest in the Android app.
+private struct SimulatedRobot {
+    private static let step: Float = 1 / 30
+    private static let motorLag: Float = 0.12
+    private static let cameraDelayUpdates = 4
+    private static let drag: Float = 0.85
+    /// What the robot gets at most.
+    private static let maxPower: Float = 0.75
+    private static let topSpeed: Float = 0.8
+    private static let wheelbase: Float = 0.3
+
+    let minPower: Float
+    let slip: Float
+    let track: Float
+    var carSteering = false
+    /// Needs much more power to start turning than to keep turning, and rolls on.
+    var hasFriction = false
+
+    private(set) var position = SIMD2<Float>(0, 0)
+    private var heading: Float = 0
+    private var poses: [(position: SIMD2<Float>, heading: Float)] = []
+    private var left: Float = 0, right: Float = 0
+    private var rollingSpeed: Float = 0, rollingTurnRate: Float = 0
+
+    init(minPower: Float, slip: Float, track: Float, carSteering: Bool = false, hasFriction: Bool = false) {
+        self.minPower = minPower
+        self.slip = slip
+        self.track = track
+        self.carSteering = carSteering
+        self.hasFriction = hasFriction
+    }
+
+    mutating func start(heading: Float) {
+        self.heading = heading
+        poses = Array(repeating: (position, heading), count: SimulatedRobot.cameraDelayUpdates)
+    }
+
+    mutating func seenPose() -> (position: SIMD2<Float>, heading: Float) {
+        poses.append((position, heading))
+        return poses.removeFirst()
+    }
+
+    mutating func apply(_ control: DriveControl) {
+        left += (turning(control.left) - left) * SimulatedRobot.step / SimulatedRobot.motorLag
+        right += (turning(control.right) - right) * SimulatedRobot.step / SimulatedRobot.motorLag
+        let leftWheels = SimulatedRobot.dragged(left, by: right, power: control.left)
+        let rightWheels = SimulatedRobot.dragged(right, by: left, power: control.right)
+        var speed = (leftWheels + rightWheels) / 2 * SimulatedRobot.topSpeed
+        var turnRate = (leftWheels - rightWheels) * SimulatedRobot.topSpeed / track / slip
+        if carSteering {
+            // The firmware drives with the sum of both sides and steers with the difference.
+            speed = turning((control.left + control.right) / 2) * SimulatedRobot.topSpeed
+            let wheel = max(-.pi / 6, min(.pi / 6, (control.left - control.right) * .pi / 4))
+            turnRate = speed * tan(wheel) / SimulatedRobot.wheelbase
+        }
+        if hasFriction {
+            applyFriction(control)
+            speed = rollingSpeed
+            turnRate = rollingTurnRate
+        }
+        heading += turnRate * SimulatedRobot.step
+        position += SIMD2<Float>(sin(heading), cos(heading)) * (speed * SimulatedRobot.step)
+    }
+
+    private mutating func applyFriction(_ control: DriveControl) {
+        let limit = SimulatedRobot.maxPower
+        let leftPower = max(-limit, min(limit, control.left)), rightPower = max(-limit, min(limit, control.right))
+        let drive = (leftPower + rightPower) / 2, turn = (leftPower - rightPower) / 2
+        let isTurning = abs(rollingTurnRate) > 0.1
+        let driveStart: Float = abs(rollingSpeed) > 0.02 || isTurning ? 0.2 : 0.35
+        let turnStart: Float = isTurning ? 0.35 : abs(rollingSpeed) > 0.1 ? 0.4 : 0.7
+        let speed = abs(drive) < driveStart ? 0 : 1.9 * (drive - (drive < 0 ? -0.2 : 0.2))
+        let turnRate = abs(turn) < turnStart ? 0 : 7.5 * (turn - (turn < 0 ? -0.3 : 0.3))
+        rollingSpeed += (speed - rollingSpeed) * SimulatedRobot.step / 0.25
+        rollingTurnRate += (turnRate - rollingTurnRate) * SimulatedRobot.step / SimulatedRobot.motorLag
+    }
+
+    private func turning(_ power: Float) -> Float {
+        let turned = max(0, (abs(power) - minPower) / (1 - minPower))
+        return power < 0 ? -turned : turned
+    }
+
+    /// Only a wheel driven backwards resists the others.
+    private static func dragged(_ wheel: Float, by other: Float, power: Float) -> Float {
+        power < 0 ? wheel : max(wheel, drag * other)
     }
 }
