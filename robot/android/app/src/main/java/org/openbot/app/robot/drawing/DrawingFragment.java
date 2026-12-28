@@ -90,6 +90,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   // False while the status shows a message.
   private boolean isLengthShown = false;
   private PathFollower pathFollower;
+  private JumpFilter jumpFilter;
   private boolean isTracking = false;
   // When the position was lost during this run, or 0.
   private long trackingLostMs = 0;
@@ -206,6 +207,8 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     show(binding.bleToggle, !isUsb);
     binding.usbToggle.setChecked(isUsb && isConnected());
     binding.bleToggle.setChecked(!isUsb && isConnected());
+    // The robot answers with its type, which decides how it steers.
+    if (isConnected() && !isRunning) vehicle.requestVehicleConfig();
   }
 
   private boolean isUsbSelected() {
@@ -292,6 +295,8 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     }
 
     pathFollower = new PathFollower(plannedPath, getSpeedPercent() / 100f);
+    pathFollower.setCarSteering("RC_CAR".equals(vehicle.getVehicleType()));
+    jumpFilter = new JumpFilter();
     arCore.setStartAnchorAtCurrentPose();
     runStartedNs = SystemClock.elapsedRealtimeNanos();
     binding.drawingView.clearTrail();
@@ -367,13 +372,14 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     if (trackingLostMs != 0) {
       trackingLostMs = 0;
       pathFollower.resume();
+      jumpFilter.resume();
     }
-    driveAlongPath(startPose, currentPose);
+    driveAlongPath(startPose, currentPose, timestamp);
   }
 
-  private void driveAlongPath(Pose startPose, Pose currentPose) {
+  private void driveAlongPath(Pose startPose, Pose currentPose, long timestamp) {
     StartFrame startFrame = new StartFrame(startPose, startHeading);
-    PathPoint position = startFrame.positionOf(currentPose);
+    PathPoint position = jumpFilter.filter(startFrame.positionOf(currentPose), timestamp);
     float heading = startFrame.headingOf(currentPose);
 
     Control control = pathFollower.update(position.x, position.y, heading);
@@ -539,9 +545,6 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   @Override
   public void onDestroy() {
     super.onDestroy();
-
-    if (vehicle != null && isRunning) vehicle.stopBot();
-    isRunning = false;
     watchdogThread.quitSafely();
   }
 

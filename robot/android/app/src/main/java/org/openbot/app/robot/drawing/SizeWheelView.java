@@ -18,6 +18,7 @@ import android.widget.SeekBar;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.math.MathUtils;
 import org.openbot.app.robot.R;
 
 // A wheel that turns sideways, to choose the floor size.
@@ -147,7 +148,7 @@ public class SizeWheelView extends View {
   }
 
   private static int clamp(int size) {
-    return Math.max(MIN_SIZE_M, Math.min(MAX_SIZE_M, size));
+    return MathUtils.clamp(size, MIN_SIZE_M, MAX_SIZE_M);
   }
 
   private String getText(int size) {
@@ -270,7 +271,7 @@ public class SizeWheelView extends View {
         getParent().requestDisallowInterceptTouchEvent(true);
       }
       float newPosition = position + distanceX / getSpacing();
-      setPosition(Math.max(MIN_SIZE_M, Math.min(MAX_SIZE_M, newPosition)));
+      setPosition(MathUtils.clamp(newPosition, MIN_SIZE_M, MAX_SIZE_M));
       selectByUser(Math.round(position));
       return true;
     }

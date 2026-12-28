@@ -99,7 +99,7 @@ public final class PathPlanner {
     return simplified;
   }
 
-  private static float distanceToSegment(PathPoint point, PathPoint start, PathPoint end) {
+  static float distanceToSegment(PathPoint point, PathPoint start, PathPoint end) {
     float dx = end.x - start.x;
     float dy = end.y - start.y;
     float lengthSquared = dx * dx + dy * dy;

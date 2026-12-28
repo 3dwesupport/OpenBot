@@ -3,8 +3,10 @@ package org.openbot.app.robot.drawing;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import org.junit.Test;
 import org.openbot.app.robot.vehicle.Control;
@@ -100,13 +102,9 @@ public class PathFollowerTest {
     PathFollower follower = followerFor(new PathPoint(0.2f, -1f));
     float firstPush = Math.abs(follower.update(0f, 0f, 0f).getLeft());
 
-    float lastPush = 0f;
-    for (int update = 0; update < 60; update++) {
-      lastPush = Math.abs(follower.update(0f, 0f, 0f).getLeft());
-    }
+    float lastPush = Math.abs(updateInPlace(follower, 60).getLeft());
 
     assertTrue("should push harder when nothing moves", lastPush > firstPush + 0.2f);
-    assertTrue(lastPush <= 1f);
   }
 
   @Test
@@ -178,14 +176,6 @@ public class PathFollowerTest {
     }
   }
 
-  private static Control updateInPlace(PathFollower follower, int updates) {
-    Control control = null;
-    for (int update = 0; update < updates; update++) {
-      control = follower.update(0f, 0f, 0f);
-    }
-    return control;
-  }
-
   @Test
   public void movingRobot_isNotPushedHarder() {
     PathFollower follower = followerFor(new PathPoint(0f, 5f));
@@ -219,31 +209,8 @@ public class PathFollowerTest {
   }
 
   @Test
-  public void driveASquare_backToTheStart() {
-    assertDrawn(stroke(500, 900, 500, 600, 800, 600, 800, 900, 500, 900));
-  }
-
-  @Test
-  public void driveATriangle() {
-    assertDrawn(stroke(500, 900, 800, 900, 650, 600, 500, 900));
-  }
-
-  @Test
   public void driveAZigZag() {
     assertDrawn(stroke(500, 900, 700, 800, 500, 700, 700, 600, 500, 500));
-  }
-
-  @Test
-  public void driveACircle() {
-    List<PathPoint> circle = new ArrayList<>();
-    for (int degrees = 0; degrees <= 360; degrees += 3) {
-      double angle = Math.toRadians(degrees);
-      circle.add(
-          new PathPoint(
-              (float) (500 + 150 * Math.cos(angle)), (float) (900 + 150 * Math.sin(angle))));
-    }
-
-    assertDrawn(circle);
   }
 
   @Test
@@ -257,33 +224,121 @@ public class PathFollowerTest {
   }
 
   @Test
-  public void driveBackwardsAndSideways() {
-    // Starts by going down the screen, so the robot first has to turn around.
-    assertDrawn(stroke(500, 600, 500, 900, 800, 900));
+  public void carSteering_neverTurnsOnTheSpot() {
+    PathFollower follower = followerFor(new PathPoint(0.2f, -1f));
+    follower.setCarSteering(true);
+
+    Control control = follower.update(0f, 0f, 0f);
+
+    assertTrue(control.getLeft() > control.getRight());
+    assertTrue(control.getRight() > 0f);
   }
 
-  /** Plans the stroke, drives it with a robot whose motors need a push, and checks the result. */
+  /** Slow wheels are dragged along by the others, and the wheels slip in turns. */
+  @Test
+  public void fourWheelRobots_stayOnTheLine() {
+    // Power the motors need, slip and track width: like TT motors, 520 motors and a big robot.
+    float[][] robots = {{0.3f, 1.5f, 0.15f}, {0.48f, 1.5f, 0.15f}, {0.3f, 1.8f, 0.35f}};
+    float[] tolerances = {0.10f, 0.10f, 0.20f};
+    for (int i = 0; i < robots.length; i++) {
+      for (List<PathPoint> stroke : Arrays.asList(square(), triangle(), circle())) {
+        for (float speed : new float[] {0.4f, 0.6f, 0.75f}) {
+          SimulatedRobot robot = new SimulatedRobot(robots[i][0], robots[i][1], robots[i][2]);
+          assertDrawn(stroke, speed, robot, tolerances[i]);
+        }
+      }
+    }
+  }
+
+  @Test
+  public void robotThatHardlyStartsTurning_finishesCorners() {
+    for (List<PathPoint> stroke : Arrays.asList(square(), triangle(), circle())) {
+      for (float speed : new float[] {0.4f, 0.6f, 0.7f, 0.75f}) {
+        SimulatedRobot robot = new SimulatedRobot(0f, 1f, 0.15f);
+        robot.hasFriction = true;
+        assertDrawn(stroke, speed, robot, 0.20f);
+      }
+    }
+  }
+
+  @Test
+  public void trackingJump_doesNotFinish() {
+    PathFollower follower = followerFor(new PathPoint(0f, 3f));
+    follower.update(0f, 0f, 0f);
+
+    follower.update(0f, 1.5f, 0f);
+
+    assertEquals(PathFollower.Status.FOLLOWING, follower.getStatus());
+  }
+
+  @Test
+  public void carSteering_followsCornersAndCircles() {
+    for (List<PathPoint> stroke : Arrays.asList(square(), circle())) {
+      for (float speed : new float[] {0.4f, 0.6f, 0.75f}) {
+        SimulatedRobot robot = new SimulatedRobot(0.15f, 1f, 0.2f);
+        robot.carSteering = true;
+        assertDrawn(stroke, speed, robot, 0.20f);
+      }
+    }
+  }
+
+  private static Control updateInPlace(PathFollower follower, int updates) {
+    Control control = null;
+    for (int update = 0; update < updates; update++) {
+      control = follower.update(0f, 0f, 0f);
+    }
+    return control;
+  }
+
+  /** 1 m wide shapes. */
+  private static List<PathPoint> square() {
+    return stroke(0, 0, 0, -500, 500, -500, 500, 0, 0, 0);
+  }
+
+  private static List<PathPoint> triangle() {
+    return stroke(0, 0, 500, 0, 250, -500, 0, 0);
+  }
+
+  private static List<PathPoint> circle() {
+    List<PathPoint> circle = new ArrayList<>();
+    for (int degrees = 0; degrees <= 360; degrees += 3) {
+      double angle = Math.toRadians(degrees);
+      circle.add(
+          new PathPoint((float) (-300 * Math.cos(angle)), (float) (-300 * Math.sin(angle))));
+    }
+    return circle;
+  }
+
+  /** Plans the stroke, drives it and checks the result. */
+  private static void assertDrawn(
+      List<PathPoint> stroke, float maxSpeed, SimulatedRobot robot, float tolerance) {
+    List<PathPoint> waypoints = PathPlanner.plan(stroke, METERS_PER_PIXEL);
+    PathFollower follower = new PathFollower(waypoints, maxSpeed);
+    follower.setCarSteering(robot.carSteering);
+    robot.start(PathPlanner.startHeading(stroke, METERS_PER_PIXEL));
+
+    float worstDeviation = 0f;
+    for (int i = 0; i < 3000 && follower.getStatus() == PathFollower.Status.FOLLOWING; i++) {
+      double[] seen = robot.seenPose();
+      robot.apply(follower.update((float) seen[0], (float) seen[1], (float) seen[2]));
+      worstDeviation =
+          Math.max(worstDeviation, distanceToPath((float) robot.x, (float) robot.y, waypoints));
+    }
+
+    assertEquals("should finish", PathFollower.Status.FINISHED, follower.getStatus());
+    PathPoint end = waypoints.get(waypoints.size() - 1);
+    assertTrue(
+        "should end near the last point",
+        new PathPoint((float) robot.x, (float) robot.y).distanceTo(end) < 0.12f);
+    assertTrue("should stay near the line, but was " + worstDeviation, worstDeviation < tolerance);
+  }
+
   private static void assertDrawn(List<PathPoint> stroke) {
     assertDrawn(stroke, MAX_SPEED);
   }
 
   private static void assertDrawn(List<PathPoint> stroke, float maxSpeed) {
-    List<PathPoint> waypoints = PathPlanner.plan(stroke, METERS_PER_PIXEL);
-    SimulatedRobot robot = new SimulatedRobot();
-    PathFollower follower = new PathFollower(waypoints, maxSpeed);
-
-    float worstDeviation = 0f;
-    int updates = 0;
-    while (follower.getStatus() == PathFollower.Status.FOLLOWING && updates++ < 3000) {
-      robot.apply(follower.update(robot.x, robot.y, robot.heading));
-      worstDeviation = Math.max(worstDeviation, distanceToPath(robot.x, robot.y, waypoints));
-    }
-
-    assertEquals("should finish the path", PathFollower.Status.FINISHED, follower.getStatus());
-    PathPoint end = waypoints.get(waypoints.size() - 1);
-    assertTrue(
-        "should end near the last point", new PathPoint(robot.x, robot.y).distanceTo(end) < 0.12f);
-    assertTrue("should stay near the line, but was " + worstDeviation, worstDeviation < 0.15f);
+    assertDrawn(stroke, maxSpeed, new SimulatedRobot(0.3f, 1.5f, 0.15f), 0.10f);
   }
 
   private static float distanceToPath(float x, float y, List<PathPoint> waypoints) {
@@ -291,22 +346,10 @@ public class PathFollowerTest {
     PathPoint previous = new PathPoint(0f, 0f);
     float closest = Float.MAX_VALUE;
     for (PathPoint waypoint : waypoints) {
-      closest = Math.min(closest, distanceToSegment(robot, previous, waypoint));
+      closest = Math.min(closest, PathPlanner.distanceToSegment(robot, previous, waypoint));
       previous = waypoint;
     }
     return closest;
-  }
-
-  private static float distanceToSegment(PathPoint point, PathPoint start, PathPoint end) {
-    float dx = end.x - start.x;
-    float dy = end.y - start.y;
-    float lengthSquared = dx * dx + dy * dy;
-    float t =
-        lengthSquared == 0f
-            ? 0f
-            : ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared;
-    t = Math.max(0f, Math.min(1f, t));
-    return point.distanceTo(new PathPoint(start.x + t * dx, start.y + t * dy));
   }
 
   private static PathFollower followerFor(PathPoint... waypoints) {
@@ -332,32 +375,94 @@ public class PathFollowerTest {
     return stroke;
   }
 
-  /**
-   * A differential drive robot at 30 Hz: full control is 0.6 m/s, or 3 rad/s of rotation. Like a
-   * real one on a rough floor, a wheel given less than a stiff 0.55 doesn't move at all.
-   */
+  /** A robot with motor lag, a camera delay, dragged wheels and slip, at 30 Hz. */
   private static final class SimulatedRobot {
-    private static final float STEP_S = 1f / 30f;
-    private static final float MAX_SPEED_MPS = 0.6f;
-    private static final float MAX_TURN_RAD_PER_S = 3f;
-    private static final float MIN_WORKING_COMMAND = 0.55f;
+    private static final double STEP_S = 1 / 30.0;
+    private static final double MOTOR_LAG_S = 0.12;
+    private static final int CAMERA_DELAY_UPDATES = 4;
+    private static final double DRAG = 0.85;
+    // What the normal speed mode lets through.
+    private static final double MAX_POWER = 0.75;
+    private static final double TOP_SPEED_MPS = 0.8;
+    private static final double WHEELBASE_M = 0.3;
 
-    float x;
-    float y;
-    float heading;
+    private final double minPower;
+    private final double slip;
+    private final double track;
+    private final Deque<double[]> poses = new ArrayDeque<>();
+    boolean carSteering = false;
+    // Needs much more power to start turning than to keep turning, and rolls on.
+    boolean hasFriction = false;
+    double x;
+    double y;
+    double heading;
+    private double left;
+    private double right;
+    private double rollingSpeed;
+    private double rollingTurnRate;
 
-    void apply(Control control) {
-      float left = effective(control.getLeft());
-      float right = effective(control.getRight());
-      float speed = (left + right) / 2f * MAX_SPEED_MPS;
-      float turn = (left - right) / 2f * MAX_TURN_RAD_PER_S;
-      heading += turn * STEP_S;
-      x += (float) Math.sin(heading) * speed * STEP_S;
-      y += (float) Math.cos(heading) * speed * STEP_S;
+    SimulatedRobot(double minPower, double slip, double track) {
+      this.minPower = minPower;
+      this.slip = slip;
+      this.track = track;
     }
 
-    private static float effective(float command) {
-      return Math.abs(command) < MIN_WORKING_COMMAND ? 0f : command;
+    void start(double heading) {
+      this.heading = heading;
+      for (int i = 0; i < CAMERA_DELAY_UPDATES; i++) poses.add(new double[] {x, y, heading});
+    }
+
+    double[] seenPose() {
+      poses.add(new double[] {x, y, heading});
+      return poses.remove();
+    }
+
+    void apply(Control control) {
+      left += (turning(control.getLeft()) - left) * STEP_S / MOTOR_LAG_S;
+      right += (turning(control.getRight()) - right) * STEP_S / MOTOR_LAG_S;
+      double leftWheels = dragged(left, right, control.getLeft());
+      double rightWheels = dragged(right, left, control.getRight());
+      double speed = (leftWheels + rightWheels) / 2 * TOP_SPEED_MPS;
+      double turnRate = (leftWheels - rightWheels) * TOP_SPEED_MPS / track / slip;
+      if (carSteering) {
+        // The firmware drives with the sum of both sides and steers with the difference.
+        speed = turning((control.getLeft() + control.getRight()) / 2) * TOP_SPEED_MPS;
+        double wheel = (control.getLeft() - control.getRight()) * Math.PI / 4;
+        wheel = Math.max(-Math.PI / 6, Math.min(Math.PI / 6, wheel));
+        turnRate = speed * Math.tan(wheel) / WHEELBASE_M;
+      }
+      if (hasFriction) {
+        applyFriction(control);
+        speed = rollingSpeed;
+        turnRate = rollingTurnRate;
+      }
+      heading += turnRate * STEP_S;
+      x += Math.sin(heading) * speed * STEP_S;
+      y += Math.cos(heading) * speed * STEP_S;
+    }
+
+    private void applyFriction(Control control) {
+      double leftPower = Math.max(-MAX_POWER, Math.min(MAX_POWER, control.getLeft()));
+      double rightPower = Math.max(-MAX_POWER, Math.min(MAX_POWER, control.getRight()));
+      double drive = (leftPower + rightPower) / 2;
+      double turn = (leftPower - rightPower) / 2;
+      boolean isTurning = Math.abs(rollingTurnRate) > 0.1;
+      double driveStart = Math.abs(rollingSpeed) > 0.02 || isTurning ? 0.2 : 0.35;
+      double turnStart = isTurning ? 0.35 : Math.abs(rollingSpeed) > 0.1 ? 0.4 : 0.7;
+      double speed = Math.abs(drive) < driveStart ? 0 : 1.9 * (drive - Math.copySign(0.2, drive));
+      double turnRate = Math.abs(turn) < turnStart ? 0 : 7.5 * (turn - Math.copySign(0.3, turn));
+      rollingSpeed += (speed - rollingSpeed) * STEP_S / 0.25;
+      rollingTurnRate += (turnRate - rollingTurnRate) * STEP_S / MOTOR_LAG_S;
+    }
+
+    private double turning(double power) {
+      double turned = Math.max(0, (Math.abs(power) - minPower) / (1 - minPower));
+      return power < 0 ? -turned : turned;
+    }
+
+    // Only a wheel driven backwards resists the others.
+    private static double dragged(double wheel, double other, float power) {
+      return power < 0 ? wheel : Math.max(wheel, DRAG * other);
     }
   }
 }

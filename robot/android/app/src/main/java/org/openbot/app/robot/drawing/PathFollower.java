@@ -21,13 +21,22 @@ public final class PathFollower {
   // Control values are fractions of the full motor command (255), whatever the speed mode.
   // Below this the motors only hum.
   private static final float MIN_SPEED = 0.4f;
-  private static final float TURN_GAIN = 0.6f;
-  private static final float MAX_TURN = 0.4f;
-  private static final float MIN_TURN_IN_PLACE = 0.4f;
+  // The normal speed mode gives no more than this.
+  private static final float MAX_COMMAND = 0.75f;
+  // Full steering of a robot that steers like a car.
+  private static final float CAR_STEERING = 0.35f;
 
   // Beyond this the robot rotates on the spot instead of driving a curve.
   private static final float TURN_IN_PLACE_ANGLE_RAD = 0.7f;
+  // A turn on the spot goes on until the robot faces the line this well.
+  private static final float TURN_DONE_ANGLE_RAD = 0.25f;
+  // The robot rolls on and the camera is late, so steer from where it will be in this many updates.
+  private static final int LOOK_AHEAD_UPDATES = 4;
+  // Anything more in one update is not a movement to steer by.
+  private static final float MAX_MOVE_M = 0.1f;
   private static final float WAYPOINT_RADIUS_M = 0.08f;
+  // A car needs room to turn, so it goes for the next waypoint this early.
+  private static final float CAR_WAYPOINT_RADIUS_M = 0.5f;
   // Corners and the end are approached slowly, so the robot doesn't cut or overshoot them.
   private static final float CORNER_ANGLE_RAD = 0.6f;
   private static final float CORNER_RADIUS_M = 0.05f;
@@ -62,15 +71,19 @@ public final class PathFollower {
   private float closestDistance = Float.MAX_VALUE;
   private Status status = Status.FOLLOWING;
 
-  private float windowX = 0f;
-  private float windowY = 0f;
-  private float windowHeading = 0f;
+  private float windowX, windowY, windowHeading;
   private int windowUpdates = -REACTION_UPDATES;
   private int stalledUpdates = 0;
   private boolean isTurning = false;
+  private boolean carSteering = false;
   // Kept apart, so a hard turn doesn't make the robot drive faster than the user chose.
   private float turnBoost = 0f;
   private float driveBoost = 0f;
+
+  // Movement per update, smoothed.
+  private boolean hasLastPose = false;
+  private float lastX, lastY, lastHeading;
+  private float speedX, speedY, turnRate;
 
   private float progressDistance = Float.MAX_VALUE;
   private int updatesWithoutProgress = 0;
@@ -87,6 +100,11 @@ public final class PathFollower {
     this.segmentDirections = findSegmentDirections(waypoints);
   }
 
+  /** A robot that steers like a car (RC truck) cannot turn on the spot. */
+  public void setCarSteering(boolean carSteering) {
+    this.carSteering = carSteering;
+  }
+
   public Status getStatus() {
     return status;
   }
@@ -95,6 +113,7 @@ public final class PathFollower {
   public void resume() {
     restartStallCheck();
     stalledUpdates = 0;
+    hasLastPose = false;
   }
 
   /** The control to apply now; stops once the path is finished, or the robot is lost or stuck. */
@@ -102,7 +121,10 @@ public final class PathFollower {
     if (status != Status.FOLLOWING) return STOP;
 
     PathPoint robot = new PathPoint(x, y);
-    while (hasReachedTarget(robot)) {
+    trackMotion(x, y, heading);
+    PathPoint ahead =
+        new PathPoint(x + LOOK_AHEAD_UPDATES * speedX, y + LOOK_AHEAD_UPDATES * speedY);
+    while (hasReachedTarget(ahead)) {
       if (++targetIndex == waypoints.size()) {
         status = Status.FINISHED;
         return STOP;
@@ -119,10 +141,13 @@ public final class PathFollower {
       return STOP;
     }
 
-    float bearing = (float) Math.atan2(target.x - x, target.y - y);
-    float headingError = normalizeAngle(bearing - heading);
+    float bearing = (float) Math.atan2(target.x - ahead.x, target.y - ahead.y);
+    float headingError = normalizeAngle(bearing - heading - LOOK_AHEAD_UPDATES * turnRate);
     boolean wasTurning = isTurning;
-    isTurning = Math.abs(headingError) > TURN_IN_PLACE_ANGLE_RAD;
+    // A robot that stalls in a curve also turns on the spot, which has the most turning power.
+    boolean keepTurning = isTurning || stalledUpdates > 0;
+    float turnAngle = keepTurning ? TURN_DONE_ANGLE_RAD : TURN_IN_PLACE_ANGLE_RAD;
+    isTurning = !carSteering && Math.abs(headingError) > turnAngle;
     if (isTurning != wasTurning) restartStallCheck();
     trackStall(x, y, heading);
     trackProgress(distance);
@@ -130,23 +155,39 @@ public final class PathFollower {
       status = Status.STUCK;
       return STOP;
     }
-    return steer(headingError, distance);
+    return steer(headingError, ahead.distanceTo(target));
+  }
+
+  private void trackMotion(float x, float y, float heading) {
+    if (hasLastPose && Math.hypot(x - lastX, y - lastY) < MAX_MOVE_M) {
+      speedX += 0.5f * (x - lastX - speedX);
+      speedY += 0.5f * (y - lastY - speedY);
+      turnRate += 0.5f * (normalizeAngle(heading - lastHeading) - turnRate);
+    } else {
+      speedX = speedY = turnRate = 0f;
+    }
+    hasLastPose = true;
+    lastX = x;
+    lastY = y;
+    lastHeading = heading;
   }
 
   /** Distance to the part of the line the robot is driving along now. */
   private float distanceToLine(PathPoint robot) {
-    PathPoint start = targetIndex == 0 ? new PathPoint(0f, 0f) : waypoints.get(targetIndex - 1);
-    PathPoint direction = segmentDirections[targetIndex];
-    float along = (robot.x - start.x) * direction.x + (robot.y - start.y) * direction.y;
-    along = clamp(along, 0f, start.distanceTo(waypoints.get(targetIndex)));
-    return robot.distanceTo(
-        new PathPoint(start.x + along * direction.x, start.y + along * direction.y));
+    float closest = Float.MAX_VALUE;
+    // A car heads for the next waypoint while still on an earlier part.
+    for (int i = carSteering ? 0 : targetIndex; i <= targetIndex; i++) {
+      PathPoint start = i == 0 ? new PathPoint(0f, 0f) : waypoints.get(i - 1);
+      closest = Math.min(closest, PathPlanner.distanceToSegment(robot, start, waypoints.get(i)));
+    }
+    return closest;
   }
 
   /** Close enough, or already past the waypoint along the segment leading to it. */
   private boolean hasReachedTarget(PathPoint robot) {
     PathPoint target = waypoints.get(targetIndex);
     float radius = slowApproach[targetIndex] ? CORNER_RADIUS_M : WAYPOINT_RADIUS_M;
+    if (carSteering && targetIndex < waypoints.size() - 1) radius = CAR_WAYPOINT_RADIUS_M;
     if (robot.distanceTo(target) < radius) return true;
 
     PathPoint direction = segmentDirections[targetIndex];
@@ -197,21 +238,32 @@ public final class PathFollower {
   }
 
   private Control steer(float headingError, float distance) {
-    float turn = clamp(TURN_GAIN * headingError, -MAX_TURN, MAX_TURN);
-    float misalignment = Math.abs(headingError);
-
+    // 0 is straight ahead, 1 is a full turn.
+    float turn = Math.min(1f, Math.abs(headingError) / TURN_IN_PLACE_ANGLE_RAD);
     if (isTurning) {
-      float rotation =
-          Math.copySign(Math.max(MIN_TURN_IN_PLACE + turnBoost, Math.abs(turn)), headingError);
-      return new Control(rotation, -rotation);
+      float power = MIN_SPEED + (maxSpeed - MIN_SPEED) * turn + turnBoost;
+      return turnTowards(headingError, power, -power);
     }
 
-    float speed = maxSpeed * (1f - misalignment / TURN_IN_PLACE_ANGLE_RAD);
+    float slowest = MIN_SPEED + driveBoost;
+    float speed = maxSpeed;
     if (slowApproach[targetIndex]) {
       speed = Math.min(speed, maxSpeed * distance / SLOW_DOWN_DISTANCE_M);
     }
-    speed = Math.max(speed, MIN_SPEED + driveBoost);
-    return new Control(speed + turn, speed - turn);
+    speed = Math.max(speed, slowest);
+
+    if (carSteering) {
+      speed += (slowest - speed) * turn;
+      // The difference between the sides steers and their average drives.
+      float steering = Math.min(CAR_STEERING * turn, Math.max(0f, MAX_COMMAND - speed));
+      return turnTowards(headingError, speed + steering, speed - steering);
+    }
+    // Runs backwards in sharp turns; a slow wheel would only be dragged along by the others.
+    return turnTowards(headingError, speed, speed * (1f - turn - turn * turn));
+  }
+
+  private static Control turnTowards(float headingError, float outer, float inner) {
+    return headingError > 0f ? new Control(outer, inner) : new Control(inner, outer);
   }
 
   private static boolean[] findSlowApproachPoints(List<PathPoint> waypoints) {
@@ -249,9 +301,5 @@ public final class PathFollower {
     double twoPi = 2 * Math.PI;
     double wrapped = angle - twoPi * Math.floor((angle + Math.PI) / twoPi);
     return (float) (wrapped == -Math.PI ? Math.PI : wrapped);
-  }
-
-  private static float clamp(float value, float min, float max) {
-    return Math.max(min, Math.min(max, value));
   }
 }

@@ -249,8 +249,8 @@ public class DrawingView extends View {
   private void addTouch(float x, float y) {
     currentStroke.add(
         new PathPoint(
-            clampToGrid((x - gridBounds.left) / gridBounds.width()),
-            clampToGrid((y - gridBounds.top) / gridBounds.height())));
+            MathUtils.clamp((x - gridBounds.left) / gridBounds.width(), 0f, 1f),
+            MathUtils.clamp((y - gridBounds.top) / gridBounds.height(), 0f, 1f)));
   }
 
   private void finishStroke() {
@@ -311,7 +311,18 @@ public class DrawingView extends View {
     drawMarker(canvas, point, ROBOT_RADIUS_DP, robotPaint);
     float x = insideX(point, ROBOT_RADIUS_DP);
     float y = insideY(point, ROBOT_RADIUS_DP);
-    drawArrow(canvas, x, y, heading, ARROW_SIZE_DP * density, whitePaint);
+    float size = ARROW_SIZE_DP * density;
+    Path arrow = new Path();
+    arrow.moveTo(0f, -size);
+    arrow.lineTo(0.7f * size, 0.8f * size);
+    arrow.lineTo(0f, 0.4f * size);
+    arrow.lineTo(-0.7f * size, 0.8f * size);
+    arrow.close();
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate((float) Math.toDegrees(heading));
+    canvas.drawPath(arrow, whitePaint);
+    canvas.restore();
   }
 
   // Keeps a marker at the edge of the grid whole.
@@ -323,20 +334,6 @@ public class DrawingView extends View {
   private float insideY(PathPoint point, float radiusDp) {
     float margin = (radiusDp + MARKER_OUTLINE_DP) * density;
     return MathUtils.clamp(screenY(point), gridBounds.top + margin, gridBounds.bottom - margin);
-  }
-
-  private void drawArrow(Canvas canvas, float x, float y, float heading, float size, Paint paint) {
-    Path arrow = new Path();
-    arrow.moveTo(0f, -size);
-    arrow.lineTo(0.7f * size, 0.8f * size);
-    arrow.lineTo(0f, 0.4f * size);
-    arrow.lineTo(-0.7f * size, 0.8f * size);
-    arrow.close();
-    canvas.save();
-    canvas.translate(x, y);
-    canvas.rotate((float) Math.toDegrees(heading));
-    canvas.drawPath(arrow, paint);
-    canvas.restore();
   }
 
   // As fractions of the grid. From the middle outwards, so the grid zooms around its middle.
@@ -379,9 +376,5 @@ public class DrawingView extends View {
 
   private float screenY(PathPoint point) {
     return gridBounds.top + point.y * gridBounds.height();
-  }
-
-  private static float clampToGrid(float fraction) {
-    return Math.max(0f, Math.min(1f, fraction));
   }
 }
