@@ -13,15 +13,19 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import java.io.BufferedInputStream;
-import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Scanner;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.openbot.app.robot.utils.ConnectionUtils;
 import timber.log.Timber;
 
@@ -31,25 +35,31 @@ public class NetworkServiceConnection implements ILocalConnection {
   private Context context;
 
   private String SERVICE_NAME_CONTROLLER = "OPEN_BOT_CONTROLLER";
-  private String MY_SERVICE_NAME = "OPEN_BOT";
-  private String ALL_SERVICE_TYPES = "_services._dns-sd._udp";
   private String SERVICE_TYPE = "_openbot._tcp.";
-  private int port = 19400;
+  private static final String HEARTBEAT = "{\"heartbeat\":true}";
 
-  private InetAddress hostAddress;
-  private int hostPort;
   private NsdManager mNsdManager;
   private IDataReceived dataReceivedCallback;
-  private SocketHandler socketHandler;
-  private BlockingQueue<String> messageQueue = new ArrayBlockingQueue<>(25);
-  private boolean stopped = true;
+  private volatile SocketHandler socketHandler;
+  private volatile boolean stopped = true;
+  private static final int CONNECT_TIMEOUT_MS = 5000;
+  private static final long HEARTBEAT_INTERVAL_MS = 2000;
+  private static final int HEARTBEAT_TIMEOUT_MS = 8000;
   private static final long RETRY_DELAY_MS = 2000;
+  // Searches again if nothing happened for this long, e.g. after the phone changed Wi-Fi.
+  private static final long SEARCH_TIMEOUT_MS = 15000;
   private final Handler retryHandler = new Handler(Looper.getMainLooper());
+  private final Runnable retryRunnable = this::runConnection;
+
+  // Services found but not tried yet, e.g. an old name still cached by the network.
+  private final Deque<NsdServiceInfo> foundServices = new ArrayDeque<>();
+  private boolean connecting = false;
+  // Incremented for every new search, so late results of an older one are ignored.
+  private volatile int searchId = 0;
 
   @Override
   public void init(Context context) {
     mNsdManager = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
-    socketHandler = new SocketHandler(messageQueue);
   }
 
   @Override
@@ -67,21 +77,17 @@ public class NetworkServiceConnection implements ILocalConnection {
   @Override
   public void disconnect(Context context) {
     stop();
-
-    if (socketHandler == null) {
-      return;
-    }
-    socketHandler.close();
-    try {
-      mNsdManager.stopServiceDiscovery(mDiscoveryListener);
-    } catch (IllegalArgumentException e) {
-      Log.d(TAG, "disconnect: Already discovering: " + e);
+    stopDiscovery();
+    SocketHandler handler = socketHandler;
+    if (handler != null) {
+      handler.close();
     }
   }
 
   @Override
   public void stop() {
     stopped = true;
+    retryHandler.removeCallbacks(retryRunnable);
     BotToControllerEventBus.emitEvent(ConnectionUtils.createStatus("CONNECTION_ACTIVE", false));
   }
 
@@ -99,30 +105,102 @@ public class NetworkServiceConnection implements ILocalConnection {
 
   @Override
   public boolean isConnected() {
-    return socketHandler != null && socketHandler.isConnected();
+    SocketHandler handler = socketHandler;
+    return handler != null && handler.isConnected();
   }
 
   @Override
   public void sendMessage(String message) {
-    if (socketHandler != null) {
-      socketHandler.put(message);
+    SocketHandler handler = socketHandler;
+    if (handler != null) {
+      handler.put(message);
     }
   }
   // end of interface
 
-  NsdManager.DiscoveryListener mDiscoveryListener = null;
+  private NsdManager.DiscoveryListener mDiscoveryListener = null;
 
   private void runConnection() {
+    if (stopped || isConnected()) {
+      return;
+    }
+    // A new discovery reports services that were already found before.
+    stopDiscovery();
+    int search;
+    synchronized (foundServices) {
+      foundServices.clear();
+      connecting = false;
+      search = ++searchId;
+    }
+    retryHandler.removeCallbacks(retryRunnable);
+    retryHandler.postDelayed(retryRunnable, SEARCH_TIMEOUT_MS);
     try {
-      this.mDiscoveryListener = createDiscoveryListener();
-
+      mDiscoveryListener = createDiscoveryListener(search);
       mNsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, mDiscoveryListener);
     } catch (IllegalArgumentException e) {
       Log.d(TAG, "runConnection: Already discovering: " + e);
+      scheduleRetry();
     }
   }
 
-  NsdManager.DiscoveryListener createDiscoveryListener() {
+  private void stopDiscovery() {
+    if (mDiscoveryListener == null) {
+      return;
+    }
+    try {
+      mNsdManager.stopServiceDiscovery(mDiscoveryListener);
+    } catch (IllegalArgumentException e) {
+      Log.d(TAG, "stopDiscovery: Not discovering: " + e);
+    }
+    mDiscoveryListener = null;
+  }
+
+  private void scheduleRetry() {
+    if (stopped) {
+      return;
+    }
+    retryHandler.removeCallbacks(retryRunnable);
+    retryHandler.postDelayed(retryRunnable, RETRY_DELAY_MS);
+  }
+
+  // Tries the found services one at a time.
+  private void connectToNextService(int search) {
+    NsdServiceInfo service;
+    synchronized (foundServices) {
+      if (search != searchId || stopped || connecting || isConnected()) {
+        return;
+      }
+      service = foundServices.poll();
+      if (service == null) {
+        return;
+      }
+      connecting = true;
+    }
+    try {
+      mNsdManager.resolveService(service, createResolveListener(search));
+    } catch (IllegalArgumentException e) {
+      Log.d(TAG, "Got exception: " + e);
+      onConnectFailed(search);
+    }
+  }
+
+  private void onConnectFailed(int search) {
+    boolean noneLeft;
+    synchronized (foundServices) {
+      if (search != searchId) {
+        return;
+      }
+      connecting = false;
+      noneLeft = foundServices.isEmpty();
+    }
+    if (noneLeft) {
+      scheduleRetry();
+    } else {
+      connectToNextService(search);
+    }
+  }
+
+  private NsdManager.DiscoveryListener createDiscoveryListener(int search) {
     return new NsdManager.DiscoveryListener() {
       // Called as soon as service discovery begins.
       @Override
@@ -137,30 +215,22 @@ public class NetworkServiceConnection implements ILocalConnection {
         d("Host = %s", service.getServiceName());
         d("port = %s", String.valueOf(service.getPort()));
 
-        try {
-          if (service.getServiceType().equals(SERVICE_TYPE)
-              && service.getServiceName().equals(SERVICE_NAME_CONTROLLER)) {
-            Timber.e("found service");
-            mNsdManager.resolveService(service, mResolveListener);
-          } else if (service.getServiceName().equals(MY_SERVICE_NAME)) {
-            Log.d(TAG, "Same machine: " + MY_SERVICE_NAME);
+        // The network adds a number to the name if it is already taken: "OPEN_BOT_CONTROLLER (2)"
+        if (service.getServiceName().startsWith(SERVICE_NAME_CONTROLLER)) {
+          synchronized (foundServices) {
+            if (search != searchId) {
+              return;
+            }
+            foundServices.add(service);
           }
-        } catch (java.lang.IllegalArgumentException e) {
-          Log.d(TAG, "Got exception: " + e);
+          connectToNextService(search);
         }
       }
 
       @Override
       public void onServiceLost(NsdServiceInfo service) {
-        // When the network service is no longer available.
-        // Internal bookkeeping code goes here.
-        ((Activity) context)
-            .runOnUiThread(
-                () -> {
-                  // There is no need to disconnect here if this DNS service is no longer active.
-                  // This is only used for initial connection, but we are already connected.
-                  // ControllerToBotEventBus.emitEvent("{command: \"DISCONNECTED\"}");
-                });
+        // There is no need to disconnect here if this DNS service is no longer active.
+        // This is only used for initial connection, but we are already connected.
       }
 
       @Override
@@ -173,11 +243,7 @@ public class NetworkServiceConnection implements ILocalConnection {
       public void onStartDiscoveryFailed(String serviceType, int errorCode) {
         e(TAG, "Discovery failed: Error code: %s", errorCode);
         // The failed listener is already unregistered; try again after a short pause
-        retryHandler.postDelayed(
-            () -> {
-              if (!stopped) runConnection();
-            },
-            RETRY_DELAY_MS);
+        scheduleRetry();
       }
 
       @Override
@@ -187,114 +253,107 @@ public class NetworkServiceConnection implements ILocalConnection {
     };
   }
 
-  NsdManager.ResolveListener mResolveListener =
-      new NsdManager.ResolveListener() {
+  // Android allows only one use of a listener at a time, so every resolve gets a new one.
+  private NsdManager.ResolveListener createResolveListener(int search) {
+    return new NsdManager.ResolveListener() {
 
-        @Override
-        public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) {
-          // Called when the resolve fails. Use the error code to debug.
-          Timber.e("Resolve failed %s", errorCode);
-          Timber.e("serivce = %s", serviceInfo);
-
-          // re-try connecting
-          runConnection();
-        }
-
-        @Override
-        public void onServiceResolved(NsdServiceInfo serviceInfo) {
-          Timber.d("Resolve Succeeded. %s", serviceInfo);
-          if (serviceInfo.getServiceName().equals(MY_SERVICE_NAME)) {
-            Timber.d("Same IP.");
-            return;
-          }
-
-          // Obtain port and IP
-          int port = serviceInfo.getPort();
-          String host = serviceInfo.getHost().getHostAddress();
-          Timber.d("PORT: " + port + ", address: " + host);
-
-          ((Activity) context)
-              .runOnUiThread(
-                  () -> {
-                    ControllerToBotEventBus.emitEvent("{command: \"CONNECTED\"}");
-                  });
-
-          new Thread("Receiver Thread") {
-            public void run() {
-              SocketHandler.ClientInfo clientInfo = socketHandler.connect(host, port);
-              if (clientInfo == null) {
-                Timber.d("Could not get a connection");
-                return;
-              }
-              startReceiver(socketHandler, clientInfo.reader);
-              startSender(socketHandler, clientInfo.writer);
-            }
-          }.start();
-        }
-      };
-
-  private void startReceiver(SocketHandler socketHandler, Scanner reader) {
-    new Thread("startReceiver Thread") {
-      public void run() {
-        socketHandler.runReceiver(reader);
+      @Override
+      public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) {
+        // Called when the resolve fails. Use the error code to debug.
+        Timber.e("Resolve failed %s, service = %s", errorCode, serviceInfo);
+        onConnectFailed(search);
       }
-    }.start();
+
+      @Override
+      public void onServiceResolved(NsdServiceInfo serviceInfo) {
+        Timber.d("Resolve Succeeded. %s", serviceInfo);
+        InetAddress host = serviceInfo.getHost();
+        int port = serviceInfo.getPort();
+        new Thread(() -> openConnection(search, host, port), "Receiver Thread").start();
+      }
+    };
   }
 
-  private void startSender(SocketHandler socketHandler, OutputStream writer) {
-    new Thread("startSender Thread") {
-      public void run() {
-        try {
-          socketHandler.runSender(writer);
-        } catch (Exception e) {
-          e.printStackTrace();
-        }
+  private void openConnection(int search, InetAddress host, int port) {
+    if (search != searchId) {
+      return;
+    }
+    Socket socket = new Socket();
+    SocketHandler handler;
+    try {
+      socket.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+      handler = new SocketHandler(socket);
+    } catch (IOException | IllegalArgumentException e) {
+      Timber.d("Could not get a connection: %s", e.toString());
+      closeQuietly(socket);
+      onConnectFailed(search);
+      return;
+    }
+
+    synchronized (foundServices) {
+      if (search != searchId) {
+        closeQuietly(socket);
+        return;
       }
-    }.start();
+      connecting = false;
+      if (stopped) {
+        closeQuietly(socket);
+        return;
+      }
+      socketHandler = handler;
+    }
+    handler.start();
+    // Only now can messages reach the controller, so tell both sides it is connected.
+    BotToControllerEventBus.emitEvent(ConnectionUtils.createStatus("CONNECTION_ACTIVE", true));
+    emitOnUiThread("{command: \"CONNECTED\"}");
   }
 
+  private void emitOnUiThread(String event) {
+    ((Activity) context).runOnUiThread(() -> ControllerToBotEventBus.emitEvent(event));
+  }
+
+  private static void closeQuietly(Socket socket) {
+    try {
+      socket.close();
+    } catch (IOException e) {
+      Log.d(TAG, "Could not close the socket: " + e);
+    }
+  }
+
+  /** One connection to the controller. Every connection has its own queue and threads. */
   class SocketHandler {
-    private BlockingQueue<String> messageQueue;
-    private Socket client;
+    private final BlockingQueue<String> messageQueue = new LinkedBlockingQueue<>();
+    private final Socket client;
+    private final Scanner reader;
+    private final OutputStream writer;
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private Thread senderThread;
+
+    SocketHandler(Socket client) throws IOException {
+      this.client = client;
+      reader = new Scanner(new BufferedInputStream(client.getInputStream()), "UTF-8");
+      writer = client.getOutputStream();
+    }
 
     boolean isConnected() {
-      return client != null && !client.isClosed();
+      return !closed.get();
     }
 
-    SocketHandler(BlockingQueue<String> messageQueue) {
-      this.messageQueue = messageQueue;
+    void start() {
+      senderThread = new Thread(this::runSender, "startSender Thread");
+      senderThread.start();
+      new Thread(this::runReceiver, "startReceiver Thread").start();
     }
 
-    class ClientInfo {
-      Scanner reader;
-      OutputStream writer;
-
-      ClientInfo(Scanner reader, OutputStream writer) {
-        this.reader = reader;
-        this.writer = writer;
-      }
-    }
-
-    ClientInfo connect(String host, int port) {
-      ClientInfo clientInfo;
-
-      try {
-        client = new Socket(host, port);
-        clientInfo =
-            new ClientInfo(
-                new Scanner(new DataInputStream(new BufferedInputStream(client.getInputStream()))),
-                client.getOutputStream());
-      } catch (Exception e) {
-        return null;
-      }
-
-      return clientInfo;
-    }
-
-    void runReceiver(Scanner reader) {
+    private void runReceiver() {
       try {
         while (true) {
           String msg = reader.nextLine().trim();
+          if (msg.contains("\"heartbeat\"")) {
+            // Older controllers send no heartbeat, so silence only counts after the first one.
+            client.setSoTimeout(HEARTBEAT_TIMEOUT_MS);
+            continue;
+          }
           if (!stopped) {
             ((Activity) context).runOnUiThread(() -> dataReceivedCallback.dataReceived(msg));
           }
@@ -305,47 +364,34 @@ public class NetworkServiceConnection implements ILocalConnection {
     }
 
     void put(String message) {
-      try {
-        this.messageQueue.put(message);
-      } catch (InterruptedException e) {
-        e.printStackTrace();
-      }
+      messageQueue.offer(message);
     }
 
-    @SuppressLint("TimberArgCount")
-    void runSender(OutputStream writer) {
-      while (true) {
-        try {
-          String message = messageQueue.take();
-          i(TAG, "queue capacity: " + messageQueue.remainingCapacity());
-          writer.write((message + "\n").getBytes(StandardCharsets.UTF_8));
-        } catch (InterruptedException | IOException e) {
-          i(TAG, "runSender got exception: " + e);
-          close();
-
-          // reconnect again
-          if (isConnected()) {
-            runConnection();
+    private void runSender() {
+      try {
+        while (!closed.get()) {
+          String message = messageQueue.poll(HEARTBEAT_INTERVAL_MS, TimeUnit.MILLISECONDS);
+          if (message == null) {
+            message = HEARTBEAT;
           }
-          break;
+          writer.write((message + "\n").getBytes(StandardCharsets.UTF_8));
         }
+      } catch (InterruptedException | IOException e) {
+        Log.d(TAG, "runSender got exception: " + e);
+        close();
       }
     }
 
     void close() {
-      try {
-        if (client == null || client.isClosed()) {
-          return;
-        }
-        client.close();
-
-        ((Activity) context)
-            .runOnUiThread(
-                () -> {
-                  ControllerToBotEventBus.emitEvent("{command: \"DISCONNECTED\"}");
-                });
-      } catch (IOException e) {
-        e.printStackTrace();
+      if (!closed.compareAndSet(false, true)) {
+        return;
+      }
+      closeQuietly(client);
+      senderThread.interrupt();
+      // In another control mode this must not stop its driving or video.
+      if (!stopped) {
+        emitOnUiThread("{command: \"DISCONNECTED\"}");
+        scheduleRetry();
       }
     }
   }

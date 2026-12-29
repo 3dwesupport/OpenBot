@@ -14,6 +14,23 @@ class WebRTCDelegates: WebRTCClientDelegate {
 
     var useCustomCapturer: Bool = true
 
+    /// true while a call with the phone controller is starting or running
+    static var isCallActive: Bool {
+        webRTCClient?.delegate is WebRTCDelegates && webRTCClient.hasCall
+    }
+
+    /// ends the call with the phone controller; a web controller call is not touched
+    static func endCall() {
+        if isCallActive {
+            webRTCClient.disconnect()
+        }
+    }
+
+    /// false after a newer call replaced this one
+    private var isCurrentCall: Bool {
+        (webRTCClient?.delegate as? WebRTCDelegates) === self
+    }
+
     /// callback to check the generate candidate and send to the controller
     func didGenerateCandidate(iceCandidate: RTCIceCandidate) {
         sendCandidate(iceCandidate: iceCandidate)
@@ -45,6 +62,9 @@ class WebRTCDelegates: WebRTCClientDelegate {
 
     func didDisconnectWebRTC() {
         print("didDisconnectWebRTC")
+        if isCurrentCall {
+            client.videoFailed()
+        }
     }
 
     /// initializing function
@@ -52,6 +72,7 @@ class WebRTCDelegates: WebRTCClientDelegate {
         #if targetEnvironment(simulator)
         useCustomCapturer = true
         #endif
+        webRTCClient?.disconnect()
         webRTCClient = WebRTCClient()
         webRTCClient.delegate = self
         webRTCClient.setup(videoTrack: true, audioTrack: true, dataChannel: true, customFrameCapturer: useCustomCapturer)
@@ -70,6 +91,7 @@ class WebRTCDelegates: WebRTCClientDelegate {
     ///
     /// - Parameter iceCandidate:
     func sendCandidate(iceCandidate: RTCIceCandidate) {
+        guard isCurrentCall else { return }
         let candidate = Candidate(candidate: iceCandidate.sdp, label: iceCandidate.sdpMLineIndex, id: iceCandidate.sdpMid!, type: "candidate");
         let signalingMessage = JSON.toString(CandidateEvent(status: .init(WEB_RTC_EVENT: candidate)));
         client.send(message: signalingMessage);
@@ -77,7 +99,7 @@ class WebRTCDelegates: WebRTCClientDelegate {
 
     /// function to read the message from the controller connection
     @objc func websocketDidReceiveMessage(_ notification: Notification) {
-        guard let text = notification.object as? Data else { return }
+        guard isCurrentCall, let text = notification.object as? Data else { return }
         do {
             let signalingMessage = try JSONDecoder().decode(AnswerEvent.self, from: text)
             if signalingMessage.webrtc_event.type == "offer" {
@@ -96,6 +118,7 @@ class WebRTCDelegates: WebRTCClientDelegate {
 
     ///function to send the offer/answer SDP to the controller
     private func sendSDP(sessionDescription: RTCSessionDescription) {
+        guard isCurrentCall else { return }
         var type = ""
         if sessionDescription.type == .offer {
             type = "offer"

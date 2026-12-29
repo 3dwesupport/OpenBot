@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -22,11 +22,21 @@ class Controller extends StatefulWidget {
   State createState() => ControllerState();
 }
 
-class ControllerState extends State<Controller> {
+class ControllerState extends State<Controller> with WidgetsBindingObserver {
   final List<Service> services = [];
   final registrations = <Registration>[];
   ServerSocket? _serverSocket;
-  Stream<Uint8List>? _broadcast;
+  static const _heartbeatInterval = Duration(seconds: 2);
+  static const _heartbeatTimeout = Duration(seconds: 8);
+  static const _restartDelay = Duration(seconds: 2);
+  Timer? _heartbeatTimer;
+  DateTime _lastMessageTime = DateTime.now();
+  // Older robot apps send no heartbeat, so silence only counts after the first one.
+  bool _robotSendsHeartbeat = false;
+  InternetAddress? _robotAddress;
+  // iOS can close the listening socket while the app is in the background.
+  bool _serverMayBeStale = false;
+  bool _serverStarting = false;
   bool videoView = false;
   bool mirroredVideo = false;
   bool indicatorLeft = false;
@@ -35,9 +45,7 @@ class ControllerState extends State<Controller> {
   bool isTiltingPhoneMode = false;
   bool isScreenMode = false;
   String fragmentType = "";
-  var _nextPort = 56360;
-
-  int get nextPort => _nextPort++;
+  static const _port = 56360;
 
   setMirrorVideo() {
     setState(() {
@@ -51,15 +59,12 @@ class ControllerState extends State<Controller> {
   // that is being replaced.
   Future<void> _signalingQueue = Future.value();
 
-  Future<void> videoConnection() async {
-    initRenderers();
-    _createPeerConnection().then((pc) {
-      _peerConnection = pc;
+  // First in the queue, so an early offer waits until the video is ready.
+  void videoConnection() {
+    _enqueueSignaling(() async {
+      await _remoteVideoRenderer.initialize();
+      _peerConnection = await _createPeerConnection();
     });
-  }
-
-  initRenderers() async {
-    await _remoteVideoRenderer.initialize();
   }
 
   void handleWebRtcEvent(type, sdp, id, label, candidate) async {
@@ -178,9 +183,30 @@ class ControllerState extends State<Controller> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _heartbeatTimer =
+        Timer.periodic(_heartbeatInterval, (_) => _checkConnection());
     registerNewService();
     videoConnection();
     getNewDiscoverServices();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _heartbeatTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _serverMayBeStale = Platform.isIOS;
+    } else if (state == AppLifecycleState.resumed) {
+      // Give a robot that is still connected time to send its next heartbeat.
+      _lastMessageTime = DateTime.now();
+      _restartServerIfStale();
+    }
   }
 
   Future<void> getNewDiscoverServices() async {
@@ -193,62 +219,136 @@ class ControllerState extends State<Controller> {
   }
 
   Future<void> registerNewService() async {
-    var port = nextPort;
-    final service = Service(
-        name: 'OPEN_BOT_CONTROLLER',
-        host: InternetAddress.anyIPv4.address,
-        type: serviceTypeRegister,
-        port: port,
-        txt: Constants.textAttribute);
+    if (_serverStarting) return;
+    _serverStarting = true;
+    try {
+      // Listen before advertising, so a robot that is already searching is never refused.
+      final server = await _bindServer();
+      _serverSocket = server;
+      server.listen(_handleConnection,
+          onError: (e) => log("server socket error: $e"));
 
-    final registration = await register(service);
-    _serverSocket = await ServerSocket.bind(service.host, port);
-    _serverSocket?.listen((socket) {
-      log('Connection from'
-          ' ${socket.remoteAddress.address}:${socket.remotePort}');
-      if (clientSocket != null) {
-        socket.close();
-      } else {
-        clientSocket = socket;
-        _broadcast = clientSocket?.asBroadcastStream();
+      final registration = await register(Service(
+          name: 'OPEN_BOT_CONTROLLER',
+          host: InternetAddress.anyIPv4.address,
+          type: serviceTypeRegister,
+          port: server.port,
+          txt: Constants.textAttribute));
+      setState(() {
+        registrations.add(registration);
+      });
+    } catch (e) {
+      log("could not start the controller service: $e");
+      await _serverSocket?.close();
+      _serverSocket = null;
+      Timer(_restartDelay, registerNewService);
+    } finally {
+      _serverStarting = false;
+    }
+  }
 
-        _broadcast?.map((data) => String.fromCharCodes(data)).listen(
-          (message) {
-            Map msgInObject;
-            try {
-              var jsonArr = message.split("\n");
-              for (var element in jsonArr) {
-                var jsonMsg = json.encode(element);
-                if (jsonMsg.isNotEmpty && jsonMsg != "\"\"") {
-                  msgInObject = json.decode(json.decode(jsonMsg));
-                  if (msgInObject["status"] != null) {
-                    processMessageFromBot(msgInObject["status"]);
-                  }
-                }
-              }
-            } catch (e) {
-              log("error in parsing msg: $e");
-            }
-          },
-          onDone: () {
-            if (kDebugMode) {
-              print('client left');
-            }
-            setState(() {
-              videoView = false;
-            });
-            socket.destroy();
-            socket.close();
-            clientSocket?.destroy();
-            clientSocket = null;
-            setState(() {});
-          },
-        );
+  Future<ServerSocket> _bindServer() async {
+    try {
+      return await ServerSocket.bind(InternetAddress.anyIPv4, _port);
+    } on SocketException {
+      // The usual port is taken: use any free one, robots read it from the service.
+      return ServerSocket.bind(InternetAddress.anyIPv4, 0);
+    }
+  }
+
+  Future<void> _restartServerIfStale() async {
+    if (!_serverMayBeStale || _serverStarting || clientSocket != null) return;
+    _serverMayBeStale = false;
+    for (final registration in List.of(registrations)) {
+      try {
+        await dismissRegistration(registration);
+      } catch (e) {
+        log("could not unregister: $e");
       }
-    });
+    }
+    await _serverSocket?.close();
+    _serverSocket = null;
+    await registerNewService();
+  }
+
+  void _handleConnection(Socket socket) {
+    final InternetAddress address;
+    try {
+      address = socket.remoteAddress;
+    } catch (e) {
+      // The robot is already gone again.
+      socket.destroy();
+      return;
+    }
+    log('Connection from ${address.address}');
+    final current = clientSocket;
+    if (current != null) {
+      // Same robot again means its old connection is dead. Another robot has to wait.
+      if (_robotAddress != address) {
+        socket.destroy();
+        return;
+      }
+      current.destroy();
+    }
+    clientSocket = socket;
+    _robotAddress = address;
+    _lastMessageTime = DateTime.now();
+    _robotSendsHeartbeat = false;
+
+    // Write errors are reported here; the read side below handles the cleanup.
+    socket.done.catchError((e) => log("socket write error: $e"));
+
+    // TCP can split or join messages, so read whole lines.
+    socket
+        .cast<List<int>>()
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .transform(const LineSplitter())
+        .listen(
+          (line) => _handleLine(socket, line),
+          onError: (e) => _clientLeft(socket),
+          onDone: () => _clientLeft(socket),
+          cancelOnError: true,
+        );
+  }
+
+  void _handleLine(Socket socket, String line) {
+    if (!identical(clientSocket, socket)) return;
+    _lastMessageTime = DateTime.now();
+    if (line.trim().isEmpty) return;
+    try {
+      final message = json.decode(line);
+      if (message["heartbeat"] != null) {
+        _robotSendsHeartbeat = true;
+      }
+      if (message["status"] != null) {
+        processMessageFromBot(message["status"]);
+      }
+    } catch (e) {
+      log("error in parsing msg: $e");
+    }
+  }
+
+  void _clientLeft(Socket socket) {
+    socket.destroy();
+    // A replaced connection must not close the new one.
+    if (!identical(clientSocket, socket)) return;
+    clientSocket = null;
     setState(() {
-      registrations.add(registration);
+      videoView = false;
     });
+    _restartServerIfStale();
+  }
+
+  void _checkConnection() {
+    final socket = clientSocket;
+    if (socket == null) return;
+    if (_robotSendsHeartbeat &&
+        DateTime.now().difference(_lastMessageTime) > _heartbeatTimeout) {
+      log("robot stopped responding");
+      _clientLeft(socket);
+      return;
+    }
+    socket.writeln('{"heartbeat":true}');
   }
 
   setDeviceConnected(status) {

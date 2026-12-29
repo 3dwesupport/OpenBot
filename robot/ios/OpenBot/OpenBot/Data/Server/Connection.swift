@@ -7,21 +7,19 @@ import Network
 
 var sharedConnection: Connection?
 
-protocol sendInitialMessageDelegate: AnyObject {
-    func sendMessage()
-}
+class Connection {
 
-protocol startStreamDelegate: AnyObject {
-    func startVideoStream()
-}
-
-class Connection: sendInitialMessageDelegate, startStreamDelegate {
-
-    let connection: NWConnection
-    // outgoing connection
-    weak var msgDelegate: sendInitialMessageDelegate?
-    weak var startStreamDelegate: startStreamDelegate?
-    let fragmentType = FragmentType.shared
+    private let connectTimeout: TimeInterval = 5
+    private let heartbeatInterval: TimeInterval = 2
+    private let heartbeatTimeout: TimeInterval = 8
+    private let connection: NWConnection
+    private let fragmentType = FragmentType.shared
+    private(set) var isReady = false
+    private var isClosed = false
+    private var buffer = Data()
+    private var timer: Timer?
+    /// set by the first heartbeat, because older controllers do not send any
+    private var lastHeartbeatTime: Date?
 
     /// initializing function; endpoint
     init(endpoint: NWEndpoint) {
@@ -34,80 +32,115 @@ class Connection: sendInitialMessageDelegate, startStreamDelegate {
         parameters.allowLocalEndpointReuse = true
         connection = NWConnection(to: endpoint, using: parameters)
         start()
-        msgDelegate = self
-        startStreamDelegate = self
-    }
-
-    /// initializing function; incoming connection
-    init(connection: NWConnection) {
-        self.connection = connection
-        start()
     }
 
     /// function to start the connection
-    func start() {
-        connection.stateUpdateHandler = { newState in
+    private func start() {
+        connection.stateUpdateHandler = { [weak self] newState in
+            guard let self = self else { return }
             print("connection.stateUpdateHandler \(newState)")
             switch newState {
             case .ready:
-                self.receiveMessage();
-                self.msgDelegate?.sendMessage()
-                self.startStreamDelegate?.startVideoStream()
-            case .preparing:
-                return
+                self.opened()
+            case .waiting, .failed, .cancelled:
+                self.close()
             default:
-                break;
+                break
             }
         }
         connection.start(queue: .main)
+        DispatchQueue.main.asyncAfter(deadline: .now() + connectTimeout) { [weak self] in
+            guard let self = self, !self.isReady else { return }
+            self.close()
+        }
     }
-    
+
+    private func opened() {
+        guard !isClosed, !isReady else { return }
+        isReady = true
+        timer = Timer.scheduledTimer(withTimeInterval: heartbeatInterval, repeats: true) { [weak self] _ in
+            self?.checkHeartbeat()
+        }
+        receiveMessage()
+        client.connectionOpened(self)
+    }
+
+    func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        let wasOpen = isReady
+        isReady = false
+        timer?.invalidate()
+        connection.stateUpdateHandler = nil
+        connection.cancel()
+        client.connectionClosed(self, wasOpen: wasOpen)
+    }
+
+    private func checkHeartbeat() {
+        if let last = lastHeartbeatTime, Date().timeIntervalSince(last) > heartbeatTimeout {
+            print("controller stopped responding")
+            close()
+            return
+        }
+        send("{\"heartbeat\":true}\n")
+    }
+
     /// function to send data in utf8 format.
     func send(_ message: String) {
-        print("in the send function::::",message);
         connection.send(content: message.data(using: .utf8), contentContext: .defaultMessage, isComplete: true, completion: .contentProcessed({ error in
-            print("Connection send error: \(String(describing: error))")
+            if let error = error {
+                print("Connection send error: \(error)")
+            }
         }))
     }
 
-    /// function to hold the connection to receive incoming messages; parse them based on the commands and generate notifications resp;
-    func receiveMessage() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 100000) { data, _, _, error in
-            if error != nil {
-                return
-            }
-            if let data = data,
-               let message = String(data: data, encoding: .utf8) {
-                let commands = message.split(separator: "\n");
-                for command in commands {
-                    if command.contains("SWITCH_CAMERA") {
-                        NotificationCenter.default.post(name: .switchCamera, object: nil);
+    /// function to receive incoming messages; TCP can split or join them, so only whole lines are handled.
+    private func receiveMessage() {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 100000) { [weak self] data, _, isComplete, error in
+            guard let self = self, !self.isClosed else { return }
+            if let data = data {
+                self.buffer.append(data)
+                while let end = self.buffer.firstIndex(of: 0x0A) {
+                    let line = self.buffer[self.buffer.startIndex..<end]
+                    self.buffer.removeSubrange(self.buffer.startIndex...end)
+                    if let command = String(data: line, encoding: .utf8), !command.isEmpty {
+                        self.handle(command)
                     }
-                    if command.contains("answer") {
-                        if(command.contains("{\"webrtc_event\":")){
-                            NotificationCenter.default.post(name: .updateDataFromControllerApp, object: command.data(using: .utf8));
-                        }
-                        else{
-                            let y = command.components(separatedBy: "{webrtc_event: ");
-                            let newCommand = "{\"webrtc_event\":" + y[1];
-                            NotificationCenter.default.post(name: .updateDataFromControllerApp, object: newCommand.data(using: .utf8));
-                        }
-                    }
-                    if command.contains("driveCmd") {
-                        NotificationCenter.default.post(name: .updateStringFromControllerApp, object: message);
-                    }
-                    if command.contains("command"){
-                        NotificationCenter.default.post(name: .updateLightsCommandFromControllerApp, object: message);
-                    }
-                    print(command);
                 }
+            }
+            if isComplete || error != nil {
+                self.close()
+                return
             }
             self.receiveMessage()
         }
     }
 
+    /// function to parse a message based on the command and generate notifications resp;
+    private func handle(_ command: String) {
+        if command.contains("\"heartbeat\"") {
+            lastHeartbeatTime = Date()
+            return
+        }
+        if command.contains("webrtc_event") {
+            // The Flutter controller sends the key without quotes.
+            let json = command.replacingOccurrences(of: "{webrtc_event: ", with: "{\"webrtc_event\":")
+            NotificationCenter.default.post(name: .updateDataFromControllerApp, object: json.data(using: .utf8));
+            return
+        }
+        if command.contains("SWITCH_CAMERA") {
+            NotificationCenter.default.post(name: .switchCamera, object: nil);
+        }
+        if command.contains("driveCmd") {
+            NotificationCenter.default.post(name: .updateStringFromControllerApp, object: command);
+        }
+        if command.contains("command") {
+            NotificationCenter.default.post(name: .updateLightsCommandFromControllerApp, object: command);
+        }
+    }
+
     /// function to parse the message for the connection and send it.
-    func sendMessage() {
+    func sendInitialMessages() {
         var msg = JSON.toString(ConnectionActiveEvent(status: .init(CONNECTION_ACTIVE: "true")));
         client.send(message: msg);
         msg = JSON.toString(VideoProtocolEvent(status: .init(VIDEO_PROTOCOL: "WEBRTC")));
@@ -121,11 +154,4 @@ class Connection: sendInitialMessageDelegate, startStreamDelegate {
         msg = JSON.toString(FragmentTypeEvent(status: .init(FRAGMENT_TYPE: fragmentType.currentFragment)));
         client.send(message: msg);
     }
-
-    /// function to start the video streams
-    func startVideoStream() {
-        WebRTCDelegates();
-    }
-
-
 }

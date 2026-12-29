@@ -5,84 +5,50 @@
 import Foundation
 import Network
 
-let browser = Browser()
-var netService: NetService?
-
-
 class Browser {
-    var browser: NWBrowser
+    private let retryDelay: TimeInterval = 2
+    private var browser: NWBrowser?
+    private var onChange: (([NWEndpoint]) -> Void)?
 
-    /// initializing function. (creating Service with the name "_openbot._tcp.").
-    init() {
-        let parameters = NWParameters()
-        parameters.includePeerToPeer = true
-
-        browser = NWBrowser(for: .bonjour(type: "_openbot._tcp.", domain: nil), using: parameters)
+    /// function to search for controllers ("_openbot._tcp."); the handler gets all that are available now.
+    func start(onChange: @escaping ([NWEndpoint]) -> Void) {
+        self.onChange = onChange
+        if browser == nil {
+            search()
+        }
     }
 
-    /// function to start the service and listen for the state changes into the connection.
-    func start(handler: @escaping (NWBrowser.Result) -> Void) {
-        browser.stateUpdateHandler = { newState in
+    private func search() {
+        let parameters = NWParameters()
+        parameters.includePeerToPeer = true
+        let newBrowser = NWBrowser(for: .bonjour(type: "_openbot._tcp.", domain: nil), using: parameters)
+        browser = newBrowser
+
+        newBrowser.stateUpdateHandler = { [weak self, weak newBrowser] newState in
+            guard let self = self, let newBrowser = newBrowser, newBrowser === self.browser else { return }
             switch newState {
-            case .failed(let error):
-                print(error.localizedDescription)
-            case .ready, .cancelled:
-                break
-            case let .waiting(error):
-                print("Local network permission has been denied: \(error)")
-                self.browser.cancel()
+            case .failed(let error), .waiting(let error):
+                // Also happens while the local network permission is not granted yet, so keep trying.
+                print("Search for controllers stopped: \(error)")
+                self.restart()
             default:
                 break
             }
-
         }
-        browser.browseResultsChangedHandler = { results, changes in
-            for result in results {
-                print(result)
-                if case NWEndpoint.service = result.endpoint {
-                    handler(result)
-                }
-            }
-
-            for (_, change) in changes.enumerated() {
-                switch change {
-                case .added(let browseResult):
-                    switch browseResult.endpoint {
-                    case .hostPort(let host, let port):
-                        print("added hostPort \(host) \(port)")
-                    case .service(let name, let type, let domain, let interface):
-                        print("added service \(name) \(type) \(domain) \(String(describing: interface))")
-                        NotificationCenter.default.post(name: .clientConnected, object: nil);
-                        sharedConnection = Connection(endpoint: browseResult.endpoint)
-                    default:
-                        print("fail")
-                    }
-                case .removed(let browseResult):
-                    NotificationCenter.default.post(name: .clientDisConnected, object: nil);
-                    print("removed \(browseResult.endpoint)")
-                    sharedConnection = nil;
-                case .changed(_, let browseResult, let flags):
-                    if flags.contains(.interfaceAdded) {
-                        print("\(browseResult.endpoint) added interfaces")
-                    }
-                    if flags.contains(.interfaceRemoved) {
-                        print("\(browseResult.endpoint) removed interfaces")
-                    }
-                default:
-                    print("no change")
-                }
-            }
+        newBrowser.browseResultsChangedHandler = { [weak self, weak newBrowser] results, _ in
+            guard let self = self, let newBrowser = newBrowser, newBrowser === self.browser else { return }
+            self.onChange?(results.map { $0.endpoint })
         }
-
-        browser.start(queue: .main)
+        newBrowser.start(queue: .main)
     }
 
-    ///To reset the connection.
-    func reset() {
-        browser.cancel()
-        netService?.stop()
-        netService = nil
+    /// A cancelled browser cannot be started again, so every search uses a new one.
+    private func restart() {
+        browser?.cancel()
+        browser = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + retryDelay) { [weak self] in
+            guard let self = self, self.browser == nil else { return }
+            self.search()
+        }
     }
-
-
 }

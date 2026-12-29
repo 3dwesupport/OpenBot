@@ -34,6 +34,11 @@ class WebRTCClient: NSObject, RTCPeerConnectionDelegate {
     var delegate: WebRTCClientDelegate?
     public private(set) var isConnected: Bool = false
 
+    /// true from the start of a call until it is closed or failed
+    var hasCall: Bool {
+        peerConnection != nil
+    }
+
     func localVideoView() -> UIView {
         localView
     }
@@ -95,9 +100,11 @@ class WebRTCClient: NSObject, RTCPeerConnectionDelegate {
 
     // MARK: HangUp
     func disconnect() {
-        if peerConnection != nil {
-            peerConnection!.close()
-        }
+        isConnected = false
+        // Cleared first, so the callbacks of close() are ignored.
+        let oldConnection = peerConnection
+        peerConnection = nil
+        oldConnection?.close()
     }
 
     /// MARK: Signaling Event; to receive offer from the connection and start sending audio and video tracks.
@@ -130,7 +137,7 @@ class WebRTCClient: NSObject, RTCPeerConnectionDelegate {
 
     /// function to receive the answer to create the descriptor and set description.
     func receiveAnswer(answerSDP: RTCSessionDescription) {
-        peerConnection!.setRemoteDescription(answerSDP) { (err) in
+        peerConnection?.setRemoteDescription(answerSDP) { (err) in
             if let error = err {
                 print("failed to set remote answer SDP")
                 print(error)
@@ -203,7 +210,7 @@ class WebRTCClient: NSObject, RTCPeerConnectionDelegate {
             }
 
             if let offerSDP = sdp {
-                self.peerConnection!.setLocalDescription(offerSDP, completionHandler: { (err) in
+                self.peerConnection?.setLocalDescription(offerSDP, completionHandler: { (err) in
                     if let error = err {
                         print("error with set local offer sdp")
                         print(error)
@@ -245,11 +252,11 @@ class WebRTCClient: NSObject, RTCPeerConnectionDelegate {
         }
     }
 
-    private func onDisConnected() {
-        isConnected = false
+    private func onDisConnected(_ connection: RTCPeerConnection) {
         DispatchQueue.main.async {
-            self.peerConnection!.close()
-            self.peerConnection = nil
+            // Already closed or replaced
+            guard connection === self.peerConnection else { return }
+            self.disconnect()
             self.dataChannel = nil
             self.delegate?.didDisconnectWebRTC()
         }
@@ -267,10 +274,11 @@ extension WebRTCClient {
             if !isConnected {
                 onConnected()
             }
+        case .failed, .closed:
+            onDisConnected(peerConnection)
         default:
-            if isConnected {
-                onDisConnected()
-            }
+            // .disconnected is often short and recovers by itself, otherwise .failed follows.
+            break
         }
 
         DispatchQueue.main.async {

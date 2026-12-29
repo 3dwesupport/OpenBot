@@ -405,6 +405,7 @@ class FreeRoamController: CameraController, UIGestureRecognizerDelegate {
             gameControllerObj = gameController
             gameController.selectedControlMode = ControlMode.GAMEPAD
             highlightMode(gamePadController, Colors.title)
+            client.stop();
             let msg = JSON.toString(ConnectionActiveEvent(status: .init(CONNECTION_ACTIVE: "false")));
             client.send(message: msg);
             if(webRTCClient != nil){
@@ -423,7 +424,7 @@ class FreeRoamController: CameraController, UIGestureRecognizerDelegate {
             gameControllerObj = nil;
             gameController.selectedControlMode = ControlMode.WEB
             highlightMode(webController, Colors.title)
-            client.start();
+            client.stop();
             let msg = JSON.toString(ConnectionActiveEvent(status: .init(CONNECTION_ACTIVE: "false")));
             client.send(message: msg);
             if(webRTCClient != nil){

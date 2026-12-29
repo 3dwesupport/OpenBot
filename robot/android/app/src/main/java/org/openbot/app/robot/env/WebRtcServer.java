@@ -544,6 +544,16 @@ public class WebRtcServer implements IVideoServer {
     stopClient();
   }
 
+  // The video link failed but the controller may still be there: start a fresh call.
+  private void restartFailedCall(int session) {
+    if (session != callSession || !streaming) {
+      return; // the call was already closed or replaced
+    }
+    Log.d(TAG, "Video connection failed, restarting it");
+    stopServer();
+    startServer();
+  }
+
   // Releases the camera and frees all WebRTC resources.
   private void closeCall() {
     callSession++;
@@ -647,6 +657,7 @@ public class WebRtcServer implements IVideoServer {
     PeerConnection.RTCConfiguration rtcConfig = new PeerConnection.RTCConfiguration(iceServers);
     rtcConfig.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
     MediaConstraints pcConstraints = new MediaConstraints();
+    int session = callSession;
 
     PeerConnection.Observer pcObserver =
         new PeerConnection.Observer() {
@@ -658,6 +669,9 @@ public class WebRtcServer implements IVideoServer {
           @Override
           public void onIceConnectionChange(PeerConnection.IceConnectionState iceConnectionState) {
             Log.d(TAG, "onIceConnectionChange: ");
+            if (iceConnectionState == PeerConnection.IceConnectionState.FAILED) {
+              mainHandler.post(() -> restartFailedCall(session));
+            }
           }
 
           @Override

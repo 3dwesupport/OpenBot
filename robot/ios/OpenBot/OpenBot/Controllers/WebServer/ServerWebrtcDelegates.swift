@@ -147,7 +147,8 @@ class ServerWebrtcDelegate: WebRTCClientDelegate {
     /// function to read the message from the controller connection
     @objc func websocketDidReceiveMessage(_ notification: Notification) {
         guard ServerWebrtcDelegate.activeDelegate === self else { return }
-        let msg = notification.object as! String
+        // Messages from the phone controller arrive as Data and are not for this delegate.
+        guard let msg = notification.object as? String else { return }
         let jsonDecoder = JSONDecoder();
         let text: Data = msg.data(using: .utf8)!;
         print("inside websocketDidReceiveMessage",msg)

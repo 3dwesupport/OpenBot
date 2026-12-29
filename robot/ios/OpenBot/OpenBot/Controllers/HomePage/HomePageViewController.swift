@@ -191,7 +191,11 @@ class HomePageViewController: CameraController, UICollectionViewDataSource, UICo
 
     @objc func clientConnected(_ notification: Notification) {
         isClientConnected = true;
-        initializeCamera()
+        // After a reconnect, do not take the camera from another camera screen.
+        let topScreen = navigationController?.topViewController
+        if topScreen === self || !(topScreen is CameraController) {
+            initializeCamera()
+        }
     }
 
     @objc func clientDisconnected(_ notification: Notification) {
