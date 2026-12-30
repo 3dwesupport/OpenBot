@@ -80,16 +80,19 @@
     android:paddingStart="20dp"
     android:paddingEnd="8dp">
 
-    <TextView
-      android:id="@+id/status"
+    <FrameLayout
       android:layout_width="0dp"
       android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:accessibilityLiveRegion="polite"
-      android:maxLines="4"
-      android:textColor="@color/colorPrimaryDark"
-      android:textSize="13sp"
-      tools:text="@string/drawing_hint" />
+      android:layout_weight="1">
+
+      <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/autoSwitch"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:saveEnabled="false"
+        android:text="@string/auto_mode" />
+    </FrameLayout>
 
     <ImageButton
       android:id="@+id/undo"
@@ -159,81 +162,27 @@
     android:layout_height="8dp"
     android:layout_weight="1" />
 
-  <LinearLayout
+  <TextView
+    android:id="@+id/status"
+    android:layout_width="match_parent"
+    android:layout_height="60dp"
+    android:layout_marginStart="20dp"
+    android:layout_marginEnd="20dp"
+    android:accessibilityLiveRegion="polite"
+    android:gravity="center"
+    android:maxLines="3"
+    android:textColor="@color/colorPrimaryDark"
+    android:textSize="15sp"
+    tools:text="@string/drawing_hint" />
+
+  <include
+    android:id="@+id/controllerContainer"
+    layout="@layout/control_buttons"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp">
-
-    <TextView
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:text="@string/drawing_speed"
-      android:textColor="@color/black_text"
-      android:textSize="17sp" />
-
-    <!-- From 40 to 75 %. -->
-    <SeekBar
-      android:id="@+id/speed"
-      android:layout_width="0dp"
-      android:layout_height="48dp"
-      android:layout_marginStart="8dp"
-      android:layout_marginEnd="8dp"
-      android:layout_weight="1"
-      android:contentDescription="@string/drawing_speed"
-      android:max="7"
-      android:progress="4"
-      android:progressTint="@color/drawing_blue"
-      android:thumbTint="@color/drawing_blue" />
-
-    <TextView
-      android:id="@+id/speedLabel"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:textColor="@color/black_text"
-      android:textSize="17sp"
-      tools:text="60%" />
-  </LinearLayout>
-
-  <Space
-    android:layout_width="match_parent"
-    android:layout_height="8dp"
-    android:layout_weight="1" />
-
-  <com.google.android.material.button.MaterialButton
-    android:id="@+id/start"
-    android:layout_width="match_parent"
-    android:layout_height="60dp"
-    android:layout_marginStart="20dp"
-    android:layout_marginEnd="20dp"
-    android:insetTop="0dp"
-    android:insetBottom="0dp"
-    android:letterSpacing="0"
-    android:text="@string/drawing_start"
-    android:textAllCaps="false"
-    android:textColor="@color/white_text"
-    android:textSize="18sp"
-    app:backgroundTint="@color/drawing_start_bg"
-    app:cornerRadius="30dp" />
-
-  <com.google.android.material.button.MaterialButton
-    android:id="@+id/stop"
-    android:layout_width="match_parent"
-    android:layout_height="60dp"
-    android:layout_marginStart="20dp"
-    android:layout_marginEnd="20dp"
-    android:insetTop="0dp"
-    android:insetBottom="0dp"
-    android:letterSpacing="0"
-    android:text="@string/stop"
-    android:textAllCaps="false"
-    android:textColor="@color/white_text"
-    android:textSize="18sp"
-    android:visibility="gone"
-    app:backgroundTint="@android:color/holo_red_dark"
-    app:cornerRadius="30dp" />
+    android:layout_marginStart="12dp"
+    android:layout_marginTop="12dp"
+    android:layout_marginEnd="12dp" />
 
   <Space
     android:layout_width="match_parent"

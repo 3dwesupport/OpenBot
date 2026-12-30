@@ -21,7 +21,7 @@ public final class PathFollower {
   // Control values are fractions of the full motor command (255), whatever the speed mode.
   // Below this the motors only hum.
   private static final float MIN_SPEED = 0.4f;
-  // The normal speed mode gives no more than this.
+  // The slow and normal speeds give no more than this.
   private static final float MAX_COMMAND = 0.75f;
   // Full steering of a robot that steers like a car.
   private static final float CAR_STEERING = 0.35f;
@@ -255,7 +255,8 @@ public final class PathFollower {
     if (carSteering) {
       speed += (slowest - speed) * turn;
       // The difference between the sides steers and their average drives.
-      float steering = Math.min(CAR_STEERING * turn, Math.max(0f, MAX_COMMAND - speed));
+      float steering =
+          Math.min(CAR_STEERING * turn, Math.max(0f, Math.max(MAX_COMMAND, maxSpeed) - speed));
       return turnTowards(headingError, speed + steering, speed - steering);
     }
     // Runs backwards in sharp turns; a slow wheel would only be dragged along by the others.

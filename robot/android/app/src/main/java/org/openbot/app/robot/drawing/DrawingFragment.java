@@ -16,7 +16,6 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.SeekBar;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.IdRes;
@@ -32,9 +31,11 @@ import com.google.ar.core.exceptions.UnavailableException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import org.openbot.app.robot.R;
 import org.openbot.app.robot.common.ControlsFragment;
 import org.openbot.app.robot.databinding.FragmentDrawingBinding;
+import org.openbot.app.robot.env.WebRtcServer;
 import org.openbot.app.robot.pointGoalNavigation.ArCore;
 import org.openbot.app.robot.pointGoalNavigation.ArCoreListener;
 import org.openbot.app.robot.pointGoalNavigation.CameraIntrinsics;
@@ -56,13 +57,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
 
   private static final String STATE_STROKE = "stroke";
 
-  // The slider goes from 40 to 75 % in steps of 5. Less doesn't move the robot, and more isn't
-  // possible in the normal speed mode.
-  private static final int MIN_SPEED_PERCENT = 40;
-  private static final int SPEED_STEP_PERCENT = 5;
-
   private static final float FULL_MOTOR_COMMAND = 255f;
-  private static final int SPEED_MULTIPLIER = Enums.SpeedMode.NORMAL.getValue();
 
   // ARCore calls back every frame (~33 ms); this long without one means the app is stuck.
   private static final long WATCHDOG_TIMEOUT_MS = 700;
@@ -94,8 +89,6 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   private boolean isTracking = false;
   // When the position was lost during this run, or 0.
   private long trackingLostMs = 0;
-  // The speed mode chosen on another screen, to go back to after the run.
-  @Nullable private Integer savedSpeedMultiplier;
   // Frames captured before this may still carry the previous run's start pose.
   private long runStartedNs;
   // Read by the watchdog thread.
@@ -128,11 +121,12 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     binding.undo.setOnClickListener(v -> binding.drawingView.undo());
     binding.redo.setOnClickListener(v -> binding.drawingView.redo());
     binding.clear.setOnClickListener(v -> binding.drawingView.clear());
-    binding.start.setOnClickListener(v -> startDriving());
     binding.back.setOnClickListener(v -> requireActivity().onBackPressed());
-    setupStopButton();
+    setupAutoSwitch();
     setupConnectionIcons();
-    setupSpeedSlider();
+    // The drawing needs the camera, so the phone controller must not open it for video.
+    WebRtcServer.setLocalPreviewActive(this, true, () -> false);
+    setupControllerButtons();
 
     Bundle saved = savedInstanceState != null ? savedInstanceState : savedDrawing;
     if (saved != null) restoreDrawing(saved);
@@ -143,48 +137,128 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     planPath();
   }
 
-  // Stop on finger down, and consume the whole touch so it can't reach the drawing underneath.
   @SuppressLint("ClickableViewAccessibility")
-  private void setupStopButton() {
-    binding.stop.setOnTouchListener(
+  private void setupAutoSwitch() {
+    binding.autoSwitch.setOnCheckedChangeListener(
+        (v, isChecked) -> {
+          if (isChecked == isRunning) return;
+          if (isChecked) startDriving();
+          else stopByUser();
+          // Goes back off when the run could not start.
+          v.setChecked(isRunning);
+        });
+    // Stop on finger down instead of waiting for the finger to lift.
+    binding.autoSwitch.setOnTouchListener(
         (v, event) -> {
-          if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            stopByUser();
-          } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-            v.performClick();
-          }
+          if (!isRunning || event.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
+          stopByUser();
           return true;
         });
-    // For accessibility services, which click instead of touching.
-    binding.stop.setOnClickListener(v -> stopByUser());
   }
 
-  private void setupSpeedSlider() {
-    int savedSteps = preferencesManager.getDrawingSpeed() - MIN_SPEED_PERCENT;
-    binding.speed.setProgress(savedSteps / SPEED_STEP_PERCENT);
-    binding.speed.setOnSeekBarChangeListener(
-        new SeekBar.OnSeekBarChangeListener() {
-          @Override
-          public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-            preferencesManager.setDrawingSpeed(getSpeedPercent());
-            showSpeed();
-          }
-
-          @Override
-          public void onStartTrackingTouch(SeekBar seekBar) {}
-
-          @Override
-          public void onStopTrackingTouch(SeekBar seekBar) {}
+  /** The same buttons as on the other driving screens. */
+  private void setupControllerButtons() {
+    binding.controllerContainer.speedInfo.setText(getString(R.string.speedInfo, "---,---"));
+    setSpeedMode(getSpeedMode());
+    // Also sets the drive mode.
+    setControlMode(Enums.ControlMode.getByID(preferencesManager.getControlMode()));
+    binding.controllerContainer.speedMode.setOnClickListener(
+        v -> changeSpeed(Enums.Direction.CYCLIC));
+    binding.controllerContainer.controlMode.setOnClickListener(
+        v -> {
+          Enums.ControlMode mode = Enums.ControlMode.getByID(preferencesManager.getControlMode());
+          if (mode != null) setControlMode(Enums.switchControlMode(mode));
         });
-    showSpeed();
+    binding.controllerContainer.driveMode.setOnClickListener(v -> switchDriveMode());
   }
 
-  private int getSpeedPercent() {
-    return MIN_SPEED_PERCENT + SPEED_STEP_PERCENT * binding.speed.getProgress();
+  private void switchDriveMode() {
+    // Locked during a run, like the buttons on the screen.
+    if (isRunning) return;
+    Enums.DriveMode mode = Enums.switchDriveMode(vehicle.getDriveMode());
+    preferencesManager.setDriveMode(mode.getValue());
+    setDriveMode(mode);
   }
 
-  private void showSpeed() {
-    binding.speedLabel.setText(getString(R.string.drawing_speed_percent, getSpeedPercent()));
+  private void changeSpeed(Enums.Direction direction) {
+    if (isRunning) return;
+    setSpeedMode(Enums.toggleSpeed(direction.getValue(), getSpeedMode()));
+  }
+
+  private Enums.SpeedMode getSpeedMode() {
+    Enums.SpeedMode mode = Enums.SpeedMode.getByID(preferencesManager.getSpeedMode());
+    return mode != null ? mode : Enums.SpeedMode.NORMAL;
+  }
+
+  private void setSpeedMode(Enums.SpeedMode speedMode) {
+    // Null at the slowest and fastest speed.
+    if (speedMode == null) return;
+    switch (speedMode) {
+      case SLOW:
+        binding.controllerContainer.speedMode.setImageResource(R.drawable.ic_speed_low);
+        break;
+      case NORMAL:
+        binding.controllerContainer.speedMode.setImageResource(R.drawable.ic_speed_medium);
+        break;
+      case FAST:
+        binding.controllerContainer.speedMode.setImageResource(R.drawable.ic_speed_high);
+        break;
+    }
+    preferencesManager.setSpeedMode(speedMode.getValue());
+    vehicle.setSpeedMultiplier(speedMode.getValue());
+  }
+
+  private void setControlMode(Enums.ControlMode controlMode) {
+    if (controlMode == null) return;
+    preferencesManager.setControlMode(controlMode.getValue());
+    switch (controlMode) {
+      case GAMEPAD:
+        binding.controllerContainer.controlMode.setImageResource(R.drawable.ic_controller);
+        phoneController.disconnect();
+        setDriveMode(Enums.DriveMode.getByID(preferencesManager.getDriveMode()));
+        break;
+      case PHONE:
+        binding.controllerContainer.controlMode.setImageResource(R.drawable.ic_phone);
+        if (hasControllerPermissions()) phoneController.connect(requireContext());
+        // The phone and web controllers support one drive mode each.
+        setDriveMode(Enums.DriveMode.DUAL);
+        break;
+      case WEBSERVER:
+        binding.controllerContainer.controlMode.setImageResource(R.drawable.ic_server);
+        if (hasControllerPermissions()) phoneController.connectWebServer();
+        setDriveMode(Enums.DriveMode.GAME);
+        break;
+    }
+    showButtons();
+  }
+
+  // Asks for them when missing.
+  private boolean hasControllerPermissions() {
+    if (PermissionUtils.hasControllerPermissions(requireActivity())) return true;
+    requestPermissionLauncher.launch(Constants.PERMISSIONS_CONTROLLER);
+    return false;
+  }
+
+  private void setDriveMode(Enums.DriveMode driveMode) {
+    if (driveMode == null) return;
+    switch (driveMode) {
+      case DUAL:
+        binding.controllerContainer.driveMode.setImageResource(R.drawable.ic_dual);
+        break;
+      case GAME:
+        binding.controllerContainer.driveMode.setImageResource(R.drawable.ic_game);
+        break;
+      case JOYSTICK:
+        binding.controllerContainer.driveMode.setImageResource(R.drawable.ic_joystick);
+        break;
+    }
+    vehicle.setDriveMode(driveMode);
+  }
+
+  private void showMotorValues() {
+    if (binding == null) return;
+    binding.controllerContainer.controlInfo.setText(
+        String.format(Locale.US, "%.0f,%.0f", vehicle.getLeftSpeed(), vehicle.getRightSpeed()));
   }
 
   /** The same icons as on the other driving screens. */
@@ -294,7 +368,8 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       return;
     }
 
-    pathFollower = new PathFollower(plannedPath, getSpeedPercent() / 100f);
+    int speed = getSpeedMode().getValue();
+    pathFollower = new PathFollower(plannedPath, speed / FULL_MOTOR_COMMAND);
     pathFollower.setCarSteering("RC_CAR".equals(vehicle.getVehicleType()));
     jumpFilter = new JumpFilter();
     arCore.setStartAnchorAtCurrentPose();
@@ -302,9 +377,8 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     binding.drawingView.clearTrail();
     binding.drawingView.setDrawingEnabled(false);
     trackingLostMs = 0;
-    // The slow mode of another screen would leave too little power to turn.
-    savedSpeedMultiplier = vehicle.getSpeedMultiplier();
-    vehicle.setSpeedMultiplier(SPEED_MULTIPLIER);
+    // The slow mode would leave too little power to turn.
+    vehicle.setSpeedMultiplier(Math.max(speed, Enums.SpeedMode.NORMAL.getValue()));
     lastUpdateMs = SystemClock.elapsedRealtime();
     isRunning = true;
     showStatus(R.string.drawing_driving);
@@ -336,6 +410,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
           },
           STOP_RESEND_MS);
       restoreSpeedMode();
+      showMotorValues();
     }
     watchdogHandler.removeCallbacks(watchdog);
     arCore.detachAnchors();
@@ -346,9 +421,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   }
 
   private void restoreSpeedMode() {
-    if (savedSpeedMultiplier == null) return;
-    vehicle.setSpeedMultiplier(savedSpeedMultiplier);
-    savedSpeedMultiplier = null;
+    if (vehicle != null) vehicle.setSpeedMultiplier(getSpeedMode().getValue());
   }
 
   @Override
@@ -387,6 +460,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     switch (pathFollower.getStatus()) {
       case FOLLOWING:
         vehicle.setControl(scaleToSpeedMode(control));
+        showMotorValues();
         lastUpdateMs = SystemClock.elapsedRealtime();
         break;
       case FINISHED:
@@ -403,7 +477,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
 
   /** The vehicle multiplies controls by its speed mode (128 to 255); undo that. */
   private Control scaleToSpeedMode(Control control) {
-    float scale = FULL_MOTOR_COMMAND / SPEED_MULTIPLIER;
+    float scale = FULL_MOTOR_COMMAND / vehicle.getSpeedMultiplier();
     return new Control(control.getLeft() * scale, control.getRight() * scale);
   }
 
@@ -491,10 +565,18 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     binding.redo.setEnabled(!isRunning && binding.drawingView.canRedo());
     binding.clear.setEnabled(!isRunning && binding.drawingView.hasStroke());
     binding.sizes.setEnabled(!isRunning);
-    binding.speed.setEnabled(!isRunning);
-    binding.start.setEnabled(!plannedPath.isEmpty());
-    show(binding.start, !isRunning);
-    show(binding.stop, isRunning);
+    boolean isGamepad = preferencesManager.getControlMode() == Enums.ControlMode.GAMEPAD.getValue();
+    enable(binding.controllerContainer.controlMode, !isRunning);
+    enable(binding.controllerContainer.driveMode, !isRunning && isGamepad);
+    enable(binding.controllerContainer.speedMode, !isRunning);
+    binding.autoSwitch.setEnabled(isRunning || !plannedPath.isEmpty());
+    binding.autoSwitch.setChecked(isRunning);
+  }
+
+  // These buttons do not grey out, so fade them.
+  private static void enable(View button, boolean isEnabled) {
+    button.setEnabled(isEnabled);
+    button.setAlpha(isEnabled ? 1f : 0.5f);
   }
 
   private static void show(View view, boolean isVisible) {
@@ -538,6 +620,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     savedDrawing = new Bundle();
     saveDrawing(savedDrawing);
     binding = null;
+    WebRtcServer.setLocalPreviewActive(this, false, null);
     // Coming back creates a new one, and only one can use the camera.
     arCore.closeSession();
   }
@@ -616,8 +699,31 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   }
 
   @Override
-  protected void processControllerKeyData(String command) {}
+  protected void processControllerKeyData(String command) {
+    if (binding == null) return;
+    switch (command) {
+      case Constants.CMD_DRIVE:
+        showMotorValues();
+        break;
+      case Constants.CMD_DRIVE_MODE:
+        switchDriveMode();
+        break;
+      case Constants.CMD_SPEED_DOWN:
+        changeSpeed(Enums.Direction.DOWN);
+        break;
+      case Constants.CMD_SPEED_UP:
+        changeSpeed(Enums.Direction.UP);
+        break;
+    }
+  }
 
   @Override
-  protected void processUSBData(String data) {}
+  protected void processUSBData(String data) {
+    if (binding == null) return;
+    binding.controllerContainer.speedInfo.setText(
+        getString(
+            R.string.speedInfo,
+            String.format(
+                Locale.US, "%3.0f,%3.0f", vehicle.getLeftWheelRpm(), vehicle.getRightWheelRpm())));
+  }
 }

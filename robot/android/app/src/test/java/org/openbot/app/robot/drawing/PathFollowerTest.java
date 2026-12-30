@@ -14,6 +14,8 @@ import org.openbot.app.robot.vehicle.Control;
 public class PathFollowerTest {
 
   private static final float MAX_SPEED = 0.6f;
+  /** Slow, Normal and Fast. */
+  private static final float[] SPEEDS = {128 / 255f, 192 / 255f, 1f};
 
   private static final float METERS_PER_PIXEL = 0.002f;
 
@@ -194,11 +196,10 @@ public class PathFollowerTest {
     assertDrawn(stroke(500, 900, 500, 600, 800, 600));
   }
 
-  /** Both ends of the speed slider. */
   @Test
   public void driveAnL_slowAndFast() {
-    assertDrawn(stroke(500, 900, 500, 600, 800, 600), 0.4f);
-    assertDrawn(stroke(500, 900, 500, 600, 800, 600), 0.75f);
+    assertDrawn(stroke(500, 900, 500, 600, 800, 600), SPEEDS[0]);
+    assertDrawn(stroke(500, 900, 500, 600, 800, 600), SPEEDS[2]);
   }
 
   @Test
@@ -242,7 +243,7 @@ public class PathFollowerTest {
     float[] tolerances = {0.10f, 0.10f, 0.20f};
     for (int i = 0; i < robots.length; i++) {
       for (List<PathPoint> stroke : Arrays.asList(square(), triangle(), circle())) {
-        for (float speed : new float[] {0.4f, 0.6f, 0.75f}) {
+        for (float speed : SPEEDS) {
           SimulatedRobot robot = new SimulatedRobot(robots[i][0], robots[i][1], robots[i][2]);
           assertDrawn(stroke, speed, robot, tolerances[i]);
         }
@@ -253,7 +254,7 @@ public class PathFollowerTest {
   @Test
   public void robotThatHardlyStartsTurning_finishesCorners() {
     for (List<PathPoint> stroke : Arrays.asList(square(), triangle(), circle())) {
-      for (float speed : new float[] {0.4f, 0.6f, 0.7f, 0.75f}) {
+      for (float speed : SPEEDS) {
         SimulatedRobot robot = new SimulatedRobot(0f, 1f, 0.15f);
         robot.hasFriction = true;
         assertDrawn(stroke, speed, robot, 0.20f);
@@ -274,7 +275,7 @@ public class PathFollowerTest {
   @Test
   public void carSteering_followsCornersAndCircles() {
     for (List<PathPoint> stroke : Arrays.asList(square(), circle())) {
-      for (float speed : new float[] {0.4f, 0.6f, 0.75f}) {
+      for (float speed : SPEEDS) {
         SimulatedRobot robot = new SimulatedRobot(0.15f, 1f, 0.2f);
         robot.carSteering = true;
         assertDrawn(stroke, speed, robot, 0.20f);
@@ -315,6 +316,7 @@ public class PathFollowerTest {
     List<PathPoint> waypoints = PathPlanner.plan(stroke, METERS_PER_PIXEL);
     PathFollower follower = new PathFollower(waypoints, maxSpeed);
     follower.setCarSteering(robot.carSteering);
+    robot.maxPower = Math.max(robot.maxPower, maxSpeed);
     robot.start(PathPlanner.startHeading(stroke, METERS_PER_PIXEL));
 
     float worstDeviation = 0f;
@@ -381,11 +383,11 @@ public class PathFollowerTest {
     private static final double MOTOR_LAG_S = 0.12;
     private static final int CAMERA_DELAY_UPDATES = 4;
     private static final double DRAG = 0.85;
-    // What the normal speed mode lets through.
-    private static final double MAX_POWER = 0.75;
     private static final double TOP_SPEED_MPS = 0.8;
     private static final double WHEELBASE_M = 0.3;
 
+    // What the speed mode lets through.
+    double maxPower = 0.75;
     private final double minPower;
     private final double slip;
     private final double track;
@@ -442,8 +444,8 @@ public class PathFollowerTest {
     }
 
     private void applyFriction(Control control) {
-      double leftPower = Math.max(-MAX_POWER, Math.min(MAX_POWER, control.getLeft()));
-      double rightPower = Math.max(-MAX_POWER, Math.min(MAX_POWER, control.getRight()));
+      double leftPower = Math.max(-maxPower, Math.min(maxPower, control.getLeft()));
+      double rightPower = Math.max(-maxPower, Math.min(maxPower, control.getRight()));
       double drive = (leftPower + rightPower) / 2;
       double turn = (leftPower - rightPower) / 2;
       boolean isTurning = Math.abs(rollingTurnRate) > 0.1;
