@@ -44,6 +44,7 @@ struct Images {
     static let gmapMarker = UIImage(named: "gmap_marker")
     static let pointGoalIcon = UIImage(named: "pointGoal")
     static let drawingRobotIcon = UIImage(named: "drawingRobot")
+    static let lineFollowerIcon = UIImage(named: "lineFollower")
 }
 
 /// Colors of the user inerface
@@ -67,6 +68,7 @@ struct Colors {
     static let robotInfoColor = UIColor(named: "HomePageTitleColor")! //UIColor(red: 75.0/255.0, green: 123.0/255.0, blue: 1.0, alpha: 1.00)
     static let autopilotColor = UIColor(red: 40.0 / 255.0, green: 47.0 / 255.0, blue: 55.0 / 255.0, alpha: 1.00)
     static let objectTrackingColor = UIColor(red: 1.0, green: 217.0 / 255.0, blue: 102.0 / 255.0, alpha: 1.00)
+    static let lineFollowerColor = UIColor(red: 232.0 / 255.0, green: 116.0 / 255.0, blue: 159.0 / 255.0, alpha: 1.00)
     static let pointGoalColor = UIColor(red: 52.0 / 255.0, green: 181.0 / 255.0, blue: 183.0 / 255.0, alpha: 1.00)
     static let drawingRobotColor = UIColor(red: 220.0 / 255.0, green: 20.0 / 255.0, blue: 60.0 / 255.0, alpha: 1.00)
     static let drawingBlue = UIColor(red: 26.0 / 255.0, green: 102.0 / 255.0, blue: 1.0, alpha: 1.00)
@@ -95,6 +97,7 @@ struct Constants {
             [
                 ModeItem(label: Strings.Autopilot, icon: Images.autopilotIcon!, identifier: Strings.AutopilotFragment, color: Colors.autopilotColor),
                 ModeItem(label: Strings.ObjectTracking, icon: Images.objectTrackingIcon!, identifier: Strings.ObjectTrackingFragment, color: Colors.objectTrackingColor),
+                ModeItem(label: Strings.LineFollower, icon: Images.lineFollowerIcon!, identifier: Strings.LineFollowerFragment, color: Colors.lineFollowerColor),
                 ModeItem(label: Strings.navigation, icon: Images.pointGoalIcon!, identifier: Strings.ScreenNavigation, color: Colors.pointGoalColor),
                 ModeItem(label: Strings.drawingRobot, icon: Images.drawingRobotIcon!, identifier: Strings.ScreenDrawingRobot, color: Colors.drawingRobotColor),
                 ModeItem(label: Strings.modelManagement, icon: Images.modelManagementIcon!, identifier: Strings.ScreenModelManagement, color: Colors.modelColor)
