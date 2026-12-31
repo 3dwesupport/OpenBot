@@ -7,6 +7,9 @@ import com.google.gson.Gson;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
+import org.openbot.app.robot.lineFollower.ColorPreset;
+import org.openbot.app.robot.lineFollower.HsvRange;
+import org.openbot.app.robot.lineFollower.LineFollowerSettings;
 import org.openbot.app.robot.projects.ProjectsDataInObject;
 import org.openbot.app.robot.tflite.Network;
 import org.openbot.app.robot.utils.Enums;
@@ -45,6 +48,10 @@ public class SharedPreferencesManager {
   // In meters.
   private static final String DRAWING_SIZE = "DRAWING_SIZE";
   private static final int DEFAULT_DRAWING_SIZE = 1;
+  private static final String LF_PRESET = "LINE_FOLLOWER_PRESET";
+  private static final String LF_CUSTOM_RGB = "LINE_FOLLOWER_CUSTOM_RGB";
+  // One per colour, followed by its name.
+  private static final String LF_CALIBRATION = "LINE_FOLLOWER_CALIBRATION_";
 
   private final SharedPreferences preferences;
 
@@ -225,5 +232,28 @@ public class SharedPreferencesManager {
       // If the JSON string is null or cannot be deserialized, return an empty ArrayList
       return new ArrayList<>();
     }
+  }
+
+  public LineFollowerSettings getLineFollowerSettings() {
+    LineFollowerSettings s = new LineFollowerSettings();
+    s.preset = ColorPreset.fromName(preferences.getString(LF_PRESET, s.preset.name()));
+    s.customRgb = preferences.getInt(LF_CUSTOM_RGB, s.customRgb);
+    for (ColorPreset preset : ColorPreset.values()) {
+      HsvRange range =
+          HsvRange.fromText(preferences.getString(LF_CALIBRATION + preset.name(), null));
+      if (range != null) s.calibrated.put(preset, range);
+    }
+    return s;
+  }
+
+  public void setLineFollowerSettings(LineFollowerSettings s) {
+    SharedPreferences.Editor editor =
+        preferences.edit().putString(LF_PRESET, s.preset.name()).putInt(LF_CUSTOM_RGB, s.customRgb);
+    for (ColorPreset preset : ColorPreset.values()) {
+      HsvRange range = s.calibrated.get(preset);
+      // Null removes it.
+      editor.putString(LF_CALIBRATION + preset.name(), range != null ? range.toText() : null);
+    }
+    editor.apply();
   }
 }
