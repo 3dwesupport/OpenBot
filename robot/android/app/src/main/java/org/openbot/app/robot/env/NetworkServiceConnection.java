@@ -59,7 +59,9 @@ public class NetworkServiceConnection implements ILocalConnection {
 
   @Override
   public void init(Context context) {
-    mNsdManager = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
+    // The app context keeps the same manager when the activity is recreated.
+    mNsdManager =
+        (NsdManager) context.getApplicationContext().getSystemService(Context.NSD_SERVICE);
   }
 
   @Override
@@ -149,7 +151,8 @@ public class NetworkServiceConnection implements ILocalConnection {
     }
     try {
       mNsdManager.stopServiceDiscovery(mDiscoveryListener);
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
+      // Some Android versions throw the index exception when the search is not running.
       Log.d(TAG, "stopDiscovery: Not discovering: " + e);
     }
     mDiscoveryListener = null;
