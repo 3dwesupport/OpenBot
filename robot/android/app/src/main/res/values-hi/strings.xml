@@ -92,6 +92,28 @@
     <string name="point_goal_model_failure">नेविगेशन पॉलिसी शुरू नहीं हो सकी।</string>
     <string name="drawing_title">ड्रॉ और ड्राइव</string>
     <string name="drawing_floor_size">फ़र्श का आकार</string>
+    <string name="drawing_heading">दिशा</string>
+    <string name="drawing_path_length">पथ की लंबाई</string>
+    <string-array name="drawing_directions">
+        <item>उ</item>
+        <item>उपू</item>
+        <item>पू</item>
+        <item>दपू</item>
+        <item>द</item>
+        <item>दप</item>
+        <item>प</item>
+        <item>उप</item>
+    </string-array>
+    <string name="drawing_shape">आकार</string>
+    <string-array name="drawing_shapes">
+        <item>अपना</item>
+        <item>वर्ग</item>
+        <item>वृत्त</item>
+        <item>त्रिभुज</item>
+        <item>L आकार</item>
+        <item>ज़िगज़ैग</item>
+        <item>S वक्र</item>
+    </string-array>
     <string name="drawing_back">वापस</string>
     <string name="drawing_undo">पूर्ववत करें</string>
     <string name="drawing_redo">फिर से करें</string>
@@ -99,9 +121,7 @@
     <string name="drawing_hint">अपने रोबोट के लिए रास्ता बनाएँ</string>
     <string name="drawing_ready">रोबोट को रेखा की शुरुआत पर नीले तीर की दिशा में मुँह करके रखें, फिर ऑटो मोड चालू करें।</string>
     <string name="drawing_length">%1$.1f मी</string>
-    <string name="drawing_line">%1$s रेखा</string>
     <string name="drawing_too_short">यह रेखा बहुत छोटी है। लंबी रेखा खींचें।</string>
-    <string name="drawing_not_connected">पहले रोबोट कनेक्ट करें।</string>
     <string name="drawing_not_tracking">अभी ट्रैकिंग नहीं हो रही है। फ़ोन को धीरे-धीरे हिलाएँ और फिर कोशिश करें।</string>
     <string name="drawing_driving">रोबोट रेखा बना रहा है। रद्द करने के लिए ऑटो मोड बंद करें।</string>
     <string name="drawing_finished">हो गया। दोबारा बनाने के लिए ऑटो मोड चालू करें, या नई रेखा खींचें।</string>

@@ -64,8 +64,6 @@ public class DrawingView extends View {
   @Nullable private List<PathPoint> currentStroke;
 
   private float areaSizeM = 1f;
-  // In between two sizes while the size wheel turns.
-  private float gridSizeM = 1f;
   private final List<PathPoint> trail = new ArrayList<>();
 
   private float robotHeading;
@@ -156,7 +154,8 @@ public class DrawingView extends View {
     if (hasStroke()) replaceStroke(Collections.emptyList());
   }
 
-  private void replaceStroke(List<PathPoint> newStroke) {
+  // Unlike setStroke, this can be undone.
+  public void replaceStroke(List<PathPoint> newStroke) {
     undoStates.push(stroke);
     redoStates.clear();
     stroke = newStroke;
@@ -171,12 +170,6 @@ public class DrawingView extends View {
   public void setAreaSize(float areaSizeM) {
     this.areaSizeM = areaSizeM;
     clearTrail();
-  }
-
-  // Only for the grid lines, so the grid zooms while the size wheel turns.
-  public void setGridSize(float gridSizeM) {
-    this.gridSizeM = gridSizeM;
-    invalidate();
   }
 
   public void clearTrail() {
@@ -349,7 +342,7 @@ public class DrawingView extends View {
   }
 
   private void drawGridLines(Canvas canvas) {
-    for (float fraction : getGridLines(gridSizeM)) {
+    for (float fraction : getGridLines(areaSizeM)) {
       float x = gridBounds.left + fraction * gridBounds.width();
       float y = gridBounds.top + fraction * gridBounds.height();
       canvas.drawLine(x, gridBounds.top, x, gridBounds.bottom, gridPaint);

@@ -28,10 +28,19 @@ public final class PathFollower {
 
   // Beyond this the robot rotates on the spot instead of driving a curve.
   private static final float TURN_IN_PLACE_ANGLE_RAD = 0.7f;
+  // In a curve it keeps driving for longer, as every turn on the spot leaves a corner.
+  private static final float CURVE_TURN_IN_PLACE_ANGLE_RAD = 1.2f;
   // A turn on the spot goes on until the robot faces the line this well.
   private static final float TURN_DONE_ANGLE_RAD = 0.25f;
   // The robot rolls on and the camera is late, so steer from where it will be in this many updates.
   private static final int LOOK_AHEAD_UPDATES = 4;
+  // The robot aims this far along the line, so its direction changes smoothly in a curve.
+  private static final float AIM_DISTANCE_M = 0.23f;
+  // Gentler than after a corner, so the robot doesn't swing from side to side.
+  private static final float CURVE_STEERING = 0.6f;
+  // Robots need different steering for the same curve, so add what is missing bit by bit.
+  private static final float TRIM_GAIN = 0.01f;
+  private static final float MAX_TRIM = 0.3f;
   // Anything more in one update is not a movement to steer by.
   private static final float MAX_MOVE_M = 0.1f;
   private static final float WAYPOINT_RADIUS_M = 0.08f;
@@ -76,6 +85,8 @@ public final class PathFollower {
   private int stalledUpdates = 0;
   private boolean isTurning = false;
   private boolean carSteering = false;
+  // Extra steering in a curve, positive to the right.
+  private float trim = 0f;
   // Kept apart, so a hard turn doesn't make the robot drive faster than the user chose.
   private float turnBoost = 0f;
   private float driveBoost = 0f;
@@ -141,12 +152,14 @@ public final class PathFollower {
       return STOP;
     }
 
-    float bearing = (float) Math.atan2(target.x - ahead.x, target.y - ahead.y);
+    PathPoint aim = carSteering ? target : aimAlongLine(ahead);
+    float bearing = (float) Math.atan2(aim.x - ahead.x, aim.y - ahead.y);
     float headingError = normalizeAngle(bearing - heading - LOOK_AHEAD_UPDATES * turnRate);
     boolean wasTurning = isTurning;
     // A robot that stalls in a curve also turns on the spot, which has the most turning power.
     boolean keepTurning = isTurning || stalledUpdates > 0;
-    float turnAngle = keepTurning ? TURN_DONE_ANGLE_RAD : TURN_IN_PLACE_ANGLE_RAD;
+    float startAngle = isInCurve() ? CURVE_TURN_IN_PLACE_ANGLE_RAD : TURN_IN_PLACE_ANGLE_RAD;
+    float turnAngle = keepTurning ? TURN_DONE_ANGLE_RAD : startAngle;
     isTurning = !carSteering && Math.abs(headingError) > turnAngle;
     if (isTurning != wasTurning) restartStallCheck();
     trackStall(x, y, heading);
@@ -156,6 +169,33 @@ public final class PathFollower {
       return STOP;
     }
     return steer(headingError, ahead.distanceTo(target));
+  }
+
+  /** The point to steer to: a bit further along the line, but never past a corner. */
+  private PathPoint aimAlongLine(PathPoint robot) {
+    PathPoint from = targetIndex == 0 ? new PathPoint(0f, 0f) : waypoints.get(targetIndex - 1);
+    PathPoint direction = segmentDirections[targetIndex];
+    float along = (robot.x - from.x) * direction.x + (robot.y - from.y) * direction.y;
+    along = Math.max(0f, along);
+    from = new PathPoint(from.x + along * direction.x, from.y + along * direction.y);
+    float remaining = AIM_DISTANCE_M;
+    // The last waypoint is always approached slowly, so this ends there.
+    for (int i = targetIndex; ; i++) {
+      PathPoint to = waypoints.get(i);
+      float length = from.distanceTo(to);
+      if (length >= remaining) {
+        float t = remaining / length;
+        return new PathPoint(from.x + t * (to.x - from.x), from.y + t * (to.y - from.y));
+      }
+      if (slowApproach[i]) return to;
+      remaining -= length;
+      from = to;
+    }
+  }
+
+  /** Not right after the start or a corner, where the robot may have to turn on the spot. */
+  private boolean isInCurve() {
+    return targetIndex > 0 && !slowApproach[targetIndex - 1];
   }
 
   private void trackMotion(float x, float y, float heading) {
@@ -241,6 +281,7 @@ public final class PathFollower {
     // 0 is straight ahead, 1 is a full turn.
     float turn = Math.min(1f, Math.abs(headingError) / TURN_IN_PLACE_ANGLE_RAD);
     if (isTurning) {
+      trim = 0f;
       float power = MIN_SPEED + (maxSpeed - MIN_SPEED) * turn + turnBoost;
       return turnTowards(headingError, power, -power);
     }
@@ -259,8 +300,23 @@ public final class PathFollower {
           Math.min(CAR_STEERING * turn, Math.max(0f, Math.max(MAX_COMMAND, maxSpeed) - speed));
       return turnTowards(headingError, speed + steering, speed - steering);
     }
+    float strength = 1f;
+    if (isInCurve()) {
+      strength = CURVE_STEERING;
+      // A faster robot turns more before the camera sees it, so steer less.
+      turn /= Math.max(1f, maxSpeed / MAX_COMMAND);
+      trim = clamp(trim + TRIM_GAIN * headingError, MAX_TRIM);
+    } else {
+      trim = 0f;
+    }
+    float steering = clamp(Math.copySign(turn, headingError) + trim, 1f);
+    turn = Math.abs(steering);
     // Runs backwards in sharp turns; a slow wheel would only be dragged along by the others.
-    return turnTowards(headingError, speed, speed * (1f - turn - turn * turn));
+    return turnTowards(steering, speed, speed * (1f - strength * turn - turn * turn));
+  }
+
+  private static float clamp(float value, float limit) {
+    return Math.max(-limit, Math.min(limit, value));
   }
 
   private static Control turnTowards(float headingError, float outer, float inner) {

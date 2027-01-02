@@ -92,6 +92,28 @@
     <string name="point_goal_model_failure">No se pudo inicializar la política de navegación.</string>
     <string name="drawing_title">Dibujar y conducir</string>
     <string name="drawing_floor_size">Tamaño del suelo</string>
+    <string name="drawing_heading">Rumbo</string>
+    <string name="drawing_path_length">Longitud</string>
+    <string-array name="drawing_directions">
+        <item>N</item>
+        <item>NE</item>
+        <item>E</item>
+        <item>SE</item>
+        <item>S</item>
+        <item>SO</item>
+        <item>O</item>
+        <item>NO</item>
+    </string-array>
+    <string name="drawing_shape">Forma</string>
+    <string-array name="drawing_shapes">
+        <item>Propio</item>
+        <item>Cuadrado</item>
+        <item>Círculo</item>
+        <item>Triángulo</item>
+        <item>Forma de L</item>
+        <item>Zigzag</item>
+        <item>Curva en S</item>
+    </string-array>
     <string name="drawing_back">Atrás</string>
     <string name="drawing_undo">Deshacer</string>
     <string name="drawing_redo">Rehacer</string>
@@ -99,9 +121,7 @@
     <string name="drawing_hint">Dibuja un recorrido para tu robot</string>
     <string name="drawing_ready">Coloca el robot al inicio de la línea, mirando en la dirección de la flecha azul, y activa el modo automático.</string>
     <string name="drawing_length">%1$.1f m</string>
-    <string name="drawing_line">%1$s de línea</string>
     <string name="drawing_too_short">La línea es demasiado corta. Dibuja una línea más larga.</string>
-    <string name="drawing_not_connected">Conecta primero el robot.</string>
     <string name="drawing_not_tracking">Aún no hay seguimiento. Mueve el teléfono despacio e inténtalo de nuevo.</string>
     <string name="drawing_driving">Dibujando la línea. Desactiva el modo automático para cancelar.</string>
     <string name="drawing_finished">Listo. Activa el modo automático para dibujarla de nuevo o dibuja una línea nueva.</string>

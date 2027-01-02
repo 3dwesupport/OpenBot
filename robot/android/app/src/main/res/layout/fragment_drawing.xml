@@ -4,13 +4,14 @@
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:background="@android:color/white"
+  android:background="@color/background"
   android:orientation="vertical"
   tools:context=".drawing.DrawingFragment">
 
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="56dp"
+    android:background="@android:color/white"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="8dp"
@@ -73,119 +74,181 @@
 
   <LinearLayout
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:minHeight="72dp"
-    android:orientation="horizontal"
-    android:paddingStart="20dp"
-    android:paddingEnd="8dp">
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:background="@drawable/bottom_sheet_bg"
+    android:orientation="vertical">
 
-    <FrameLayout
-      android:layout_width="0dp"
+    <LinearLayout
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_weight="1">
+      android:gravity="center_vertical"
+      android:minHeight="60dp"
+      android:orientation="horizontal"
+      android:paddingStart="24dp"
+      android:paddingEnd="12dp">
 
-      <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/autoSwitch"
-        android:layout_width="wrap_content"
+      <FrameLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:saveEnabled="false"
-        android:text="@string/auto_mode" />
-    </FrameLayout>
+        android:layout_weight="1">
 
-    <ImageButton
-      android:id="@+id/undo"
-      android:layout_width="48dp"
+        <androidx.appcompat.widget.SwitchCompat
+          android:id="@+id/autoSwitch"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:minHeight="48dp"
+          android:saveEnabled="false"
+          android:text="@string/auto_mode"
+          app:switchPadding="8dp" />
+      </FrameLayout>
+
+      <ImageButton
+        android:id="@+id/undo"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/drawing_undo"
+        android:src="@drawable/ic_undo"
+        app:tint="@color/drawing_tool_tint" />
+
+      <ImageButton
+        android:id="@+id/redo"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/drawing_redo"
+        android:src="@drawable/ic_redo"
+        app:tint="@color/drawing_tool_tint" />
+
+      <ImageButton
+        android:id="@+id/clear"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="12dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/drawing_clear"
+        android:src="@drawable/ic_trash"
+        app:tint="@color/drawing_tool_tint" />
+    </LinearLayout>
+
+    <View
+      android:layout_width="match_parent"
+      android:layout_height="1dp"
+      android:background="@color/drawing_grid" />
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="24dp"
+      android:paddingEnd="24dp">
+
+      <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="19"
+        android:text="@string/drawing_shape"
+        android:textColor="@color/black_text"
+        android:textSize="14sp" />
+
+      <Spinner
+        android:id="@+id/shapes"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_weight="31"
+        android:contentDescription="@string/drawing_shape"
+        android:paddingStart="0dp"
+        android:paddingEnd="36dp"
+        tools:entries="@array/drawing_shapes" />
+
+      <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="22"
+        android:text="@string/drawing_floor_size"
+        android:textColor="@color/black_text"
+        android:textSize="14sp" />
+
+      <Spinner
+        android:id="@+id/sizes"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_weight="28"
+        android:contentDescription="@string/drawing_floor_size"
+        android:paddingStart="0dp"
+        android:paddingEnd="36dp" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:layout_width="match_parent"
       android:layout_height="48dp"
-      android:background="?attr/selectableItemBackgroundBorderless"
-      android:contentDescription="@string/drawing_undo"
-      android:src="@drawable/ic_undo"
-      app:tint="@color/drawing_tool_tint" />
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="24dp"
+      android:paddingEnd="24dp">
 
-    <ImageButton
-      android:id="@+id/redo"
-      android:layout_width="48dp"
-      android:layout_height="48dp"
-      android:layout_marginStart="12dp"
-      android:background="?attr/selectableItemBackgroundBorderless"
-      android:contentDescription="@string/drawing_redo"
-      android:src="@drawable/ic_redo"
-      app:tint="@color/drawing_tool_tint" />
+      <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="19"
+        android:text="@string/drawing_heading"
+        android:textColor="@color/black_text"
+        android:textSize="14sp" />
 
-    <ImageButton
-      android:id="@+id/clear"
-      android:layout_width="48dp"
-      android:layout_height="48dp"
-      android:layout_marginStart="12dp"
-      android:background="?attr/selectableItemBackgroundBorderless"
-      android:contentDescription="@string/drawing_clear"
-      android:src="@drawable/ic_trash"
-      app:tint="@color/drawing_tool_tint" />
-  </LinearLayout>
+      <org.openbot.app.robot.drawing.CompassView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="31"
+        android:text="@string/drawing_no_heading"
+        android:textColor="@color/black_text"
+        android:textSize="14sp" />
 
-  <View
-    android:layout_width="match_parent"
-    android:layout_height="1dp"
-    android:background="@color/drawing_grid" />
+      <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="22"
+        android:text="@string/drawing_path_length"
+        android:textColor="@color/black_text"
+        android:textSize="14sp" />
 
-  <Space
-    android:layout_width="match_parent"
-    android:layout_height="8dp"
-    android:layout_weight="1" />
+      <TextView
+        android:id="@+id/pathLength"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="28"
+        android:textColor="@color/black_text"
+        android:textSize="14sp"
+        tools:text="3.4 m" />
+    </LinearLayout>
 
-  <LinearLayout
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="20dp"
-    android:paddingEnd="36dp">
+    <Space
+      android:layout_width="match_parent"
+      android:layout_height="4dp"
+      android:layout_weight="1" />
 
     <TextView
-      android:layout_width="0dp"
-      android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:paddingTop="10dp"
-      android:text="@string/drawing_floor_size"
-      android:textColor="@color/black_text"
-      android:textSize="17sp" />
+      android:id="@+id/status"
+      android:layout_width="match_parent"
+      android:layout_height="56dp"
+      android:layout_marginStart="24dp"
+      android:layout_marginEnd="24dp"
+      android:accessibilityLiveRegion="polite"
+      android:gravity="center"
+      android:maxLines="3"
+      android:textColor="@color/colorPrimaryDark"
+      android:textSize="14sp"
+      tools:text="@string/drawing_hint" />
 
-    <org.openbot.app.robot.drawing.SizeWheelView
-      android:id="@+id/sizes"
-      android:layout_width="160dp"
-      android:layout_height="53dp" />
+    <Space
+      android:layout_width="match_parent"
+      android:layout_height="4dp"
+      android:layout_weight="1" />
+
+    <include
+      android:id="@+id/controllerContainer"
+      layout="@layout/control_buttons" />
   </LinearLayout>
-
-  <Space
-    android:layout_width="match_parent"
-    android:layout_height="8dp"
-    android:layout_weight="1" />
-
-  <TextView
-    android:id="@+id/status"
-    android:layout_width="match_parent"
-    android:layout_height="60dp"
-    android:layout_marginStart="20dp"
-    android:layout_marginEnd="20dp"
-    android:accessibilityLiveRegion="polite"
-    android:gravity="center"
-    android:maxLines="3"
-    android:textColor="@color/colorPrimaryDark"
-    android:textSize="15sp"
-    tools:text="@string/drawing_hint" />
-
-  <include
-    android:id="@+id/controllerContainer"
-    layout="@layout/control_buttons"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginStart="12dp"
-    android:layout_marginTop="12dp"
-    android:layout_marginEnd="12dp" />
-
-  <Space
-    android:layout_width="match_parent"
-    android:layout_height="8dp"
-    android:layout_weight="1" />
 </org.openbot.app.robot.drawing.DrawingLayout>

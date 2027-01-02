@@ -92,6 +92,28 @@
     <string name="point_goal_model_failure">无法初始化导航策略。</string>
     <string name="drawing_title">绘制与行驶</string>
     <string name="drawing_floor_size">地面尺寸</string>
+    <string name="drawing_heading">方向</string>
+    <string name="drawing_path_length">路径长度</string>
+    <string-array name="drawing_directions">
+        <item>北</item>
+        <item>东北</item>
+        <item>东</item>
+        <item>东南</item>
+        <item>南</item>
+        <item>西南</item>
+        <item>西</item>
+        <item>西北</item>
+    </string-array>
+    <string name="drawing_shape">形状</string>
+    <string-array name="drawing_shapes">
+        <item>自定义</item>
+        <item>正方形</item>
+        <item>圆形</item>
+        <item>三角形</item>
+        <item>L 形</item>
+        <item>之字形</item>
+        <item>S 形曲线</item>
+    </string-array>
     <string name="drawing_back">返回</string>
     <string name="drawing_undo">撤销</string>
     <string name="drawing_redo">重做</string>
@@ -99,9 +121,7 @@
     <string name="drawing_hint">为你的机器人绘制路径</string>
     <string name="drawing_ready">将机器人放在线的起点，朝向蓝色箭头的方向，然后打开自动模式。</string>
     <string name="drawing_length">%1$.1f 米</string>
-    <string name="drawing_line">线长 %1$s</string>
     <string name="drawing_too_short">线条太短。请画一条更长的线。</string>
-    <string name="drawing_not_connected">请先连接机器人。</string>
     <string name="drawing_not_tracking">尚未开始追踪。请缓慢移动手机后重试。</string>
     <string name="drawing_driving">正在绘制线条。关闭自动模式可取消。</string>
     <string name="drawing_finished">完成。打开自动模式可再次绘制，或画一条新线。</string>

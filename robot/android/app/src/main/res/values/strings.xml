@@ -112,6 +112,30 @@
     <string name="point_goal_model_failure">Navigation policy could not be initialized.</string>
     <string name="drawing_title">Draw &amp; Drive</string>
     <string name="drawing_floor_size">Floor size</string>
+    <string name="drawing_heading">Heading</string>
+    <string name="drawing_path_length">Path length</string>
+    <string name="drawing_no_heading" translatable="false">–</string>
+    <string name="drawing_direction" translatable="false">%1$d° %2$s</string>
+    <string-array name="drawing_directions">
+        <item>N</item>
+        <item>NE</item>
+        <item>E</item>
+        <item>SE</item>
+        <item>S</item>
+        <item>SW</item>
+        <item>W</item>
+        <item>NW</item>
+    </string-array>
+    <string name="drawing_shape">Shape</string>
+    <string-array name="drawing_shapes">
+        <item>Custom</item>
+        <item>Square</item>
+        <item>Circle</item>
+        <item>Triangle</item>
+        <item>L shape</item>
+        <item>Zigzag</item>
+        <item>S curve</item>
+    </string-array>
     <string name="drawing_back">Back</string>
     <string name="drawing_undo">Undo</string>
     <string name="drawing_redo">Redo</string>
@@ -119,9 +143,7 @@
     <string name="drawing_hint">Draw a path for your robot</string>
     <string name="drawing_ready">Place the robot at the start of the line, facing along the blue arrow, then turn on Auto Mode.</string>
     <string name="drawing_length">%1$.1f m</string>
-    <string name="drawing_line">%1$s line</string>
     <string name="drawing_too_short">That line is too short. Draw a longer line.</string>
-    <string name="drawing_not_connected">Connect the robot first.</string>
     <string name="drawing_not_tracking">Not tracking yet. Move the phone slowly and try again.</string>
     <string name="drawing_driving">Drawing the line. Turn off Auto Mode to cancel.</string>
     <string name="drawing_finished">Done. Turn on Auto Mode to draw it again, or draw a new line.</string>

@@ -10,7 +10,7 @@ import java.util.List;
 public final class PathPlanner {
 
   /** Stroke points closer than this to the simplified line are dropped. */
-  static final float SIMPLIFY_TOLERANCE_M = 0.02f;
+  static final float SIMPLIFY_TOLERANCE_M = 0.01f;
 
   /** Anything shorter is a tap, not a drawing. */
   static final float MIN_PATH_LENGTH_M = 0.20f;

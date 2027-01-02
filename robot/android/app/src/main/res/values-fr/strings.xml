@@ -92,6 +92,28 @@
     <string name="point_goal_model_failure">Impossible d\'initialiser la politique de navigation.</string>
     <string name="drawing_title">Dessiner et rouler</string>
     <string name="drawing_floor_size">Taille au sol</string>
+    <string name="drawing_heading">Cap</string>
+    <string name="drawing_path_length">Longueur</string>
+    <string-array name="drawing_directions">
+        <item>N</item>
+        <item>NE</item>
+        <item>E</item>
+        <item>SE</item>
+        <item>S</item>
+        <item>SO</item>
+        <item>O</item>
+        <item>NO</item>
+    </string-array>
+    <string name="drawing_shape">Forme</string>
+    <string-array name="drawing_shapes">
+        <item>Libre</item>
+        <item>Carré</item>
+        <item>Cercle</item>
+        <item>Triangle</item>
+        <item>Forme en L</item>
+        <item>Zigzag</item>
+        <item>Courbe en S</item>
+    </string-array>
     <string name="drawing_back">Retour</string>
     <string name="drawing_undo">Annuler</string>
     <string name="drawing_redo">Rétablir</string>
@@ -99,9 +121,7 @@
     <string name="drawing_hint">Dessinez un trajet pour votre robot</string>
     <string name="drawing_ready">Placez le robot au début de la ligne, orienté dans le sens de la flèche bleue, puis activez le mode automatique.</string>
     <string name="drawing_length">%1$.1f m</string>
-    <string name="drawing_line">%1$s de ligne</string>
     <string name="drawing_too_short">Cette ligne est trop courte. Dessinez une ligne plus longue.</string>
-    <string name="drawing_not_connected">Connectez d\'abord le robot.</string>
     <string name="drawing_not_tracking">Pas encore de suivi. Déplacez lentement le téléphone et réessayez.</string>
     <string name="drawing_driving">Le robot dessine la ligne. Désactivez le mode automatique pour annuler.</string>
     <string name="drawing_finished">Terminé. Activez le mode automatique pour la redessiner, ou dessinez une nouvelle ligne.</string>

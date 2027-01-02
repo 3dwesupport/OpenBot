@@ -197,6 +197,20 @@ public class PathFollowerTest {
   }
 
   @Test
+  public void driveTheDefaultShapes() {
+    for (DrawingShape shape : DrawingShape.values()) {
+      for (int sizeM : new int[] {1, 5}) {
+        List<PathPoint> stroke = new ArrayList<>();
+        for (PathPoint point : shape.stroke) {
+          float scale = sizeM / METERS_PER_PIXEL;
+          stroke.add(new PathPoint(point.x * scale, point.y * scale));
+        }
+        for (float speed : SPEEDS) assertDrawn(stroke, speed);
+      }
+    }
+  }
+
+  @Test
   public void driveAnL_slowAndFast() {
     assertDrawn(stroke(500, 900, 500, 600, 800, 600), SPEEDS[0]);
     assertDrawn(stroke(500, 900, 500, 600, 800, 600), SPEEDS[2]);
@@ -248,6 +262,38 @@ public class PathFollowerTest {
           assertDrawn(stroke, speed, robot, tolerances[i]);
         }
       }
+    }
+  }
+
+  /** Turning on the spot or steering back and forth makes a circle look like a hexagon. */
+  @Test
+  public void circle_isDrivenSmoothly() {
+    for (float speed : SPEEDS) {
+      // Slow wheels are hardly dragged along, so the robot turns easily.
+      SimulatedRobot robot = new SimulatedRobot(0.15f, 1.5f, 0.15f);
+      robot.drag = 0.15;
+      robot.maxPower = Math.max(robot.maxPower, speed);
+      List<PathPoint> stroke = DrawingShape.CIRCLE.stroke;
+      PathFollower follower = new PathFollower(PathPlanner.plan(stroke, 2f), speed);
+      robot.start(PathPlanner.startHeading(stroke, 2f));
+
+      int turnsOnTheSpot = 0;
+      int leftTurns = 0;
+      int updates = 0;
+      while (follower.getStatus() == PathFollower.Status.FOLLOWING && updates < 3000) {
+        double[] seen = robot.seenPose();
+        Control control = follower.update((float) seen[0], (float) seen[1], (float) seen[2]);
+        robot.apply(control);
+        if (control.getLeft() * control.getRight() < 0f) turnsOnTheSpot++;
+        if (control.getLeft() < control.getRight()) leftTurns++;
+        updates++;
+      }
+
+      assertEquals(PathFollower.Status.FINISHED, follower.getStatus());
+      String counts = turnsOnTheSpot + " and " + leftTurns + " of " + updates;
+      assertEquals("should not turn on the spot, but " + counts, 0, turnsOnTheSpot);
+      // The circle goes to the right.
+      assertTrue("should hardly steer left, but " + counts, leftTurns < 0.15f * updates);
     }
   }
 
@@ -382,10 +428,11 @@ public class PathFollowerTest {
     private static final double STEP_S = 1 / 30.0;
     private static final double MOTOR_LAG_S = 0.12;
     private static final int CAMERA_DELAY_UPDATES = 4;
-    private static final double DRAG = 0.85;
     private static final double TOP_SPEED_MPS = 0.8;
     private static final double WHEELBASE_M = 0.3;
 
+    // How fast a slow wheel is dragged along by the others.
+    double drag = 0.85;
     // What the speed mode lets through.
     double maxPower = 0.75;
     private final double minPower;
@@ -463,8 +510,8 @@ public class PathFollowerTest {
     }
 
     // Only a wheel driven backwards resists the others.
-    private static double dragged(double wheel, double other, float power) {
-      return power < 0 ? wheel : Math.max(wheel, DRAG * other);
+    private double dragged(double wheel, double other, float power) {
+      return power < 0 ? wheel : Math.max(wheel, drag * other);
     }
   }
 }

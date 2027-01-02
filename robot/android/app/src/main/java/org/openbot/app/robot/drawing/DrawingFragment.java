@@ -1,28 +1,25 @@
 package org.openbot.app.robot.drawing;
 
 import android.annotation.SuppressLint;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
-import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
+import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.core.content.ContextCompat;
 import androidx.navigation.Navigation;
 import com.google.ar.core.Pose;
 import com.google.ar.core.TrackingFailureReason;
@@ -32,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 import org.openbot.app.robot.R;
 import org.openbot.app.robot.common.ControlsFragment;
 import org.openbot.app.robot.databinding.FragmentDrawingBinding;
@@ -56,6 +54,8 @@ import timber.log.Timber;
 public class DrawingFragment extends ControlsFragment implements ArCoreListener {
 
   private static final String STATE_STROKE = "stroke";
+
+  private static final int MAX_SIZE_M = 5;
 
   private static final float FULL_MOTOR_COMMAND = 255f;
 
@@ -82,8 +82,6 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   private List<PathPoint> plannedPath = Collections.emptyList();
   // Where the robot faces at the start, in radians to the right of up on the drawing.
   private float startHeading = 0f;
-  // False while the status shows a message.
-  private boolean isLengthShown = false;
   private PathFollower pathFollower;
   private JumpFilter jumpFilter;
   private boolean isTracking = false;
@@ -130,11 +128,66 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
 
     Bundle saved = savedInstanceState != null ? savedInstanceState : savedDrawing;
     if (saved != null) restoreDrawing(saved);
-    binding.sizes.setSizeM(preferencesManager.getDrawingSize());
-    binding.sizes.setOnSizeChangedListener(this::onSizeChanged);
-    binding.sizes.setOnTurnedListener(this::onSizeWheelTurned);
     binding.drawingView.setOnDrawingChangedListener(this::planPath);
+    setupSizes();
+    setupShapes();
     planPath();
+  }
+
+  private void setupSizes() {
+    String[] sizes = new String[MAX_SIZE_M];
+    for (int i = 0; i < sizes.length; i++) sizes[i] = getString(R.string.drawing_size, i + 1);
+    setupList(
+        binding.sizes,
+        sizes,
+        position -> {
+          int size = position + 1;
+          if (size == preferencesManager.getDrawingSize()) return;
+          preferencesManager.setDrawingSize(size);
+          planPath();
+        });
+    binding.sizes.setSelection(preferencesManager.getDrawingSize() - 1);
+  }
+
+  private void setupShapes() {
+    setupList(
+        binding.shapes,
+        getResources().getStringArray(R.array.drawing_shapes),
+        position -> {
+          // Also called when the list only follows the drawing.
+          if (position == getShapePosition()) return;
+          if (position == 0) {
+            binding.drawingView.clear();
+          } else {
+            binding.drawingView.replaceStroke(DrawingShape.values()[position - 1].stroke);
+          }
+        });
+  }
+
+  private void setupList(Spinner list, String[] items, IntConsumer onSelected) {
+    ArrayAdapter<String> adapter =
+        new ArrayAdapter<>(requireContext(), R.layout.drawing_list_item, items);
+    adapter.setDropDownViewResource(android.R.layout.simple_dropdown_item_1line);
+    list.setAdapter(adapter);
+    list.setOnItemSelectedListener(
+        new AdapterView.OnItemSelectedListener() {
+          @Override
+          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+            if (binding != null) onSelected.accept(position);
+          }
+
+          @Override
+          public void onNothingSelected(AdapterView<?> parent) {}
+        });
+  }
+
+  // 0 is the user's own drawing.
+  private int getShapePosition() {
+    List<PathPoint> stroke = binding.drawingView.getStroke();
+    for (DrawingShape shape : DrawingShape.values()) {
+      if (shape.matches(stroke)) return shape.ordinal() + 1;
+    }
+    return 0;
   }
 
   @SuppressLint("ClickableViewAccessibility")
@@ -294,23 +347,9 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     return isUsbSelected() ? vehicle.isUsbConnected() : vehicle.bleConnected();
   }
 
-  private void onSizeChanged() {
-    preferencesManager.setDrawingSize(binding.sizes.getSizeM());
-    planPath();
-  }
-
-  // The grid zooms and the length counts with the size wheel.
-  private void onSizeWheelTurned() {
-    // The wheel may still turn while the screen closes.
-    if (binding == null) return;
-    binding.drawingView.setGridSize(binding.sizes.getPosition());
-    if (isLengthShown) updateLineLength();
-  }
-
   private void planPath() {
-    int areaSize = binding.sizes.getSizeM();
+    int areaSize = preferencesManager.getDrawingSize();
     binding.drawingView.setAreaSize(areaSize);
-    binding.drawingView.setGridSize(binding.sizes.getPosition());
     // The line is in fractions of the grid, so one unit is the whole area.
     List<PathPoint> stroke = binding.drawingView.getStroke();
     plannedPath = PathPlanner.plan(stroke, areaSize);
@@ -320,8 +359,11 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     } else if (plannedPath.isEmpty()) {
       showStatus(R.string.drawing_too_short);
     } else {
-      showLineLength();
+      showStatus(R.string.drawing_ready);
     }
+    float length = PathPlanner.drivingLength(plannedPath);
+    binding.pathLength.setText(getString(R.string.drawing_length, length));
+    binding.shapes.setSelection(getShapePosition());
     showButtons();
   }
 
@@ -357,14 +399,19 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
   }
 
   private void startDriving() {
-    if (isRunning || plannedPath.isEmpty()) return;
+    if (isRunning) return;
     showConnection();
     if (!isConnected()) {
-      showStatus(R.string.drawing_not_connected);
+      toast(R.string.line_follower_connect_first);
+      return;
+    }
+    if (plannedPath.isEmpty()) {
+      boolean hasStroke = binding.drawingView.hasStroke();
+      toast(hasStroke ? R.string.drawing_too_short : R.string.drawing_hint);
       return;
     }
     if (!isTracking) {
-      showStatus(R.string.drawing_not_tracking);
+      toast(R.string.drawing_not_tracking);
       return;
     }
 
@@ -390,7 +437,7 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
     if (!isRunning) return;
     Timber.d("drawing: stopped by user");
     stop();
-    showLineLength();
+    showStatus(R.string.drawing_ready);
   }
 
   private void finishRun(@StringRes int message) {
@@ -530,50 +577,27 @@ public class DrawingFragment extends ControlsFragment implements ArCoreListener 
       };
 
   private void showStatus(@StringRes int message) {
-    isLengthShown = false;
-    binding.status.setContentDescription(null);
     binding.status.setText(message);
   }
 
-  private void showLineLength() {
-    isLengthShown = true;
-    // Screen readers can't tell where the arrow points.
-    String line = getString(R.string.drawing_line, getLengthText(1f));
-    binding.status.setContentDescription(line + ". " + getString(R.string.drawing_ready));
-    updateLineLength();
-  }
-
-  private void updateLineLength() {
-    String length = getLengthText(binding.sizes.getPosition() / binding.sizes.getSizeM());
-    String line = getString(R.string.drawing_line, length);
-    SpannableString text = new SpannableString(line);
-    int start = line.indexOf(length);
-    int end = start + length.length();
-    int color = ContextCompat.getColor(requireContext(), R.color.black_text);
-    text.setSpan(new StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    text.setSpan(new RelativeSizeSpan(1.4f), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    text.setSpan(new ForegroundColorSpan(color), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    binding.status.setText(text);
-  }
-
-  private String getLengthText(float scale) {
-    return getString(R.string.drawing_length, scale * PathPlanner.drivingLength(plannedPath));
+  private void toast(@StringRes int message) {
+    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
   }
 
   private void showButtons() {
     binding.undo.setEnabled(!isRunning && binding.drawingView.canUndo());
     binding.redo.setEnabled(!isRunning && binding.drawingView.canRedo());
     binding.clear.setEnabled(!isRunning && binding.drawingView.hasStroke());
-    binding.sizes.setEnabled(!isRunning);
+    enable(binding.sizes, !isRunning);
+    enable(binding.shapes, !isRunning);
     boolean isGamepad = preferencesManager.getControlMode() == Enums.ControlMode.GAMEPAD.getValue();
     enable(binding.controllerContainer.controlMode, !isRunning);
     enable(binding.controllerContainer.driveMode, !isRunning && isGamepad);
     enable(binding.controllerContainer.speedMode, !isRunning);
-    binding.autoSwitch.setEnabled(isRunning || !plannedPath.isEmpty());
     binding.autoSwitch.setChecked(isRunning);
   }
 
-  // These buttons do not grey out, so fade them.
+  // These do not grey out, so fade them.
   private static void enable(View button, boolean isEnabled) {
     button.setEnabled(isEnabled);
     button.setAlpha(isEnabled ? 1f : 0.5f);

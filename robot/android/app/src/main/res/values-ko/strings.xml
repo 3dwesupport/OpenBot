@@ -92,6 +92,28 @@
     <string name="point_goal_model_failure">내비게이션 정책을 초기화할 수 없습니다.</string>
     <string name="drawing_title">그리고 주행하기</string>
     <string name="drawing_floor_size">바닥 크기</string>
+    <string name="drawing_heading">방향</string>
+    <string name="drawing_path_length">경로 길이</string>
+    <string-array name="drawing_directions">
+        <item>북</item>
+        <item>북동</item>
+        <item>동</item>
+        <item>남동</item>
+        <item>남</item>
+        <item>남서</item>
+        <item>서</item>
+        <item>북서</item>
+    </string-array>
+    <string name="drawing_shape">도형</string>
+    <string-array name="drawing_shapes">
+        <item>직접</item>
+        <item>정사각형</item>
+        <item>원</item>
+        <item>삼각형</item>
+        <item>L자형</item>
+        <item>지그재그</item>
+        <item>S자 곡선</item>
+    </string-array>
     <string name="drawing_back">뒤로</string>
     <string name="drawing_undo">실행 취소</string>
     <string name="drawing_redo">다시 실행</string>
@@ -99,9 +121,7 @@
     <string name="drawing_hint">로봇이 갈 경로를 그리세요</string>
     <string name="drawing_ready">로봇을 선의 시작점에 파란색 화살표 방향을 향하게 놓고 자동 모드를 켜세요.</string>
     <string name="drawing_length">%1$.1f m</string>
-    <string name="drawing_line">선 %1$s</string>
     <string name="drawing_too_short">선이 너무 짧습니다. 더 긴 선을 그리세요.</string>
-    <string name="drawing_not_connected">먼저 로봇을 연결하세요.</string>
     <string name="drawing_not_tracking">아직 추적 중이 아닙니다. 휴대폰을 천천히 움직인 후 다시 시도하세요.</string>
     <string name="drawing_driving">선을 그리는 중입니다. 취소하려면 자동 모드를 끄세요.</string>
     <string name="drawing_finished">완료되었습니다. 다시 그리려면 자동 모드를 켜거나 새 선을 그리세요.</string>

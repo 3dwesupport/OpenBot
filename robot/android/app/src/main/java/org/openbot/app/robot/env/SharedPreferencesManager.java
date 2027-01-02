@@ -47,7 +47,7 @@ public class SharedPreferencesManager {
   private static final String PROJECTS_LIST = "PROJECTS_LIST";
   // In meters.
   private static final String DRAWING_SIZE = "DRAWING_SIZE";
-  private static final int DEFAULT_DRAWING_SIZE = 1;
+  private static final int DEFAULT_DRAWING_SIZE = 2;
   private static final String LF_PRESET = "LINE_FOLLOWER_PRESET";
   private static final String LF_CUSTOM_RGB = "LINE_FOLLOWER_CUSTOM_RGB";
   // One per colour, followed by its name.
